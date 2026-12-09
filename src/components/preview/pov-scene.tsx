@@ -1,6 +1,6 @@
 "use client";
 
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -13,9 +13,25 @@ import {
   PREVIEW_CAMERA_FOV,
 } from "@/lib/geometry";
 import type { Auditorium, Seat } from "@/types/cinema";
+import { useQualityTier } from "@/hooks/use-quality-tier";
+import {
+  completeQualityProbe,
+  needsQualityProbe,
+  QUALITY_SETTINGS,
+  type QualitySettings,
+  type QualityTier,
+} from "@/lib/quality";
+import {
+  Audience,
+  DustMotes,
+  ProjectorBeam,
+  SceneClockContext,
+  ScreenGlow,
+  useSceneClock,
+  useSceneClockSource,
+} from "./cinematic-effects";
 
 export type CameraMotionMode = "enter" | "switch" | "exit" | "settled";
-const PROJECTION_EPOCH_MS = typeof performance === "undefined" ? 0 : performance.now();
 
 export default function PovScene({
   auditorium,
@@ -32,9 +48,11 @@ export default function PovScene({
   resetViewToken: number;
   onTransitionComplete?: () => void;
 }) {
+  const tier = useQualityTier();
+  const settings = QUALITY_SETTINGS[tier];
   return (
     <Canvas
-      dpr={[1, 1.5]}
+      dpr={settings.dpr}
       shadows={false}
       frameloop="demand"
       camera={{
@@ -46,7 +64,7 @@ export default function PovScene({
       gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 1.08;
+        gl.toneMappingExposure = 0.98;
         gl.domElement.style.touchAction = "none";
         gl.domElement.style.cursor = "grab";
         gl.domElement.tabIndex = 0;
@@ -54,8 +72,10 @@ export default function PovScene({
       aria-label={`Seated cinema perspective from ${seat.id}. Drag to look around. ${auditorium.geometryStatus} geometry.`}
     >
       <color attach="background" args={["#030506"]} />
-      <fog attach="fog" args={["#030506", 24, 68]} />
+      <fog attach="fog" args={["#030506", 20, 62]} />
       <InitialRender />
+      <QualityProbe />
+      <SceneDebugHook tier={tier} />
       <CameraController
         auditorium={auditorium}
         seat={seat}
@@ -63,7 +83,9 @@ export default function PovScene({
         resetViewToken={resetViewToken}
         onTransitionComplete={onTransitionComplete}
       />
-      <AuditoriumWorld auditorium={auditorium} selectedSeat={seat} active={active} />
+      <SceneClockProvider active={active}>
+        <AuditoriumWorld auditorium={auditorium} selectedSeat={seat} settings={settings} />
+      </SceneClockProvider>
     </Canvas>
   );
 }
@@ -74,6 +96,100 @@ function InitialRender() {
     const frame = requestAnimationFrame(() => invalidate());
     return () => cancelAnimationFrame(frame);
   }, [invalidate]);
+  return null;
+}
+
+function SceneClockProvider({ active, children }: { active: boolean; children: React.ReactNode }) {
+  const clock = useSceneClockSource(active);
+  return <SceneClockContext.Provider value={clock}>{children}</SceneClockContext.Provider>;
+}
+
+/**
+ * One-time 30-frame FPS probe on the scene's first mount (per session). The
+ * measured average frame time can lower the heuristic tier; the result is
+ * persisted in sessionStorage by `completeQualityProbe`.
+ */
+function QualityProbe() {
+  const { invalidate } = useThree();
+  const probe = useRef<{ frames: number; startedAt: number; done: boolean } | null>(null);
+  const handle = useRef(0);
+
+  useEffect(() => {
+    if (!needsQualityProbe()) return;
+    probe.current = { frames: 0, startedAt: 0, done: false };
+    const pump = () => {
+      if (!probe.current || probe.current.done) return;
+      invalidate();
+      handle.current = requestAnimationFrame(pump);
+    };
+    handle.current = requestAnimationFrame(pump);
+    return () => cancelAnimationFrame(handle.current);
+  }, [invalidate]);
+
+  useFrame(() => {
+    const state = probe.current;
+    if (!state || state.done) return;
+    const now = performance.now();
+    // Skip the first frame (shader compilation) before timing.
+    if (state.frames === 0) state.startedAt = now;
+    state.frames += 1;
+    if (state.frames > 30) {
+      state.done = true;
+      cancelAnimationFrame(handle.current);
+      completeQualityProbe((now - state.startedAt) / 30);
+    }
+  });
+  return null;
+}
+
+/**
+ * QA-only instrumentation. Enabled by `sessionStorage["cinema-pov-debug"] = "1"`
+ * (set by visual-qa scripts); exposes renderer.info and a frame benchmark.
+ */
+function SceneDebugHook({ tier }: { tier: QualityTier }) {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    let enabled = false;
+    try {
+      enabled = window.sessionStorage.getItem("cinema-pov-debug") === "1";
+    } catch {
+      enabled = false;
+    }
+    if (!enabled) return;
+    const target = window as Window & { __cinemaPovDebug?: unknown };
+    target.__cinemaPovDebug = {
+      tier,
+      info: () => {
+        gl.render(scene, camera);
+        const { calls, triangles, points } = gl.info.render;
+        return { calls, triangles, points, pixelRatio: gl.getPixelRatio() };
+      },
+      benchmark: (frames = 120) => {
+        const context = gl.getContext();
+        gl.render(scene, camera);
+        const samples: number[] = [];
+        for (let index = 0; index < frames; index += 1) {
+          const start = performance.now();
+          gl.render(scene, camera);
+          context.finish();
+          samples.push(performance.now() - start);
+        }
+        samples.sort((a, b) => a - b);
+        const average = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+        return {
+          frames,
+          averageMs: Number(average.toFixed(2)),
+          p95Ms: Number(samples[Math.floor(samples.length * 0.95)].toFixed(2)),
+          calls: gl.info.render.calls,
+          triangles: gl.info.render.triangles,
+          points: gl.info.render.points,
+        };
+      },
+    };
+    return () => {
+      delete target.__cinemaPovDebug;
+    };
+  }, [camera, gl, scene, tier]);
   return null;
 }
 
@@ -317,7 +433,7 @@ function CameraController({
   return null;
 }
 
-function AuditoriumWorld({ auditorium, selectedSeat, active }: { auditorium: Auditorium; selectedSeat: Seat; active: boolean }) {
+function AuditoriumWorld({ auditorium, selectedSeat, settings }: { auditorium: Auditorium; selectedSeat: Seat; settings: QualitySettings }) {
   const bounds = useMemo(() => getRoomBounds(auditorium), [auditorium]);
   const centerY = getScreenCenterHeightM(auditorium);
   return (
@@ -325,11 +441,15 @@ function AuditoriumWorld({ auditorium, selectedSeat, active }: { auditorium: Aud
       <RoomShell bounds={bounds} />
       <TieredFloor auditorium={auditorium} widthM={bounds.widthM} />
       <Aisles auditorium={auditorium} bounds={bounds} />
-      <CinemaSeats auditorium={auditorium} selectedSeatId={selectedSeat.id} />
+      <CinemaSeats auditorium={auditorium} selectedSeatId={selectedSeat.id} sheen={settings.seatSheen} />
+      <Audience auditorium={auditorium} selectedSeat={selectedSeat} mode={settings.audience} />
       <SelectedSeatMarker auditorium={auditorium} seat={selectedSeat} />
-      <ProjectionScreen auditorium={auditorium} centerY={centerY} active={active} />
+      <ScreenGlow auditorium={auditorium} centerY={centerY} />
+      <ProjectionScreen auditorium={auditorium} centerY={centerY} />
+      <ProjectorBeam auditorium={auditorium} bounds={bounds} settings={settings} />
+      <DustMotes auditorium={auditorium} bounds={bounds} count={settings.dustMotes} />
       <AcousticPanels bounds={bounds} />
-      <RoomLighting centerY={centerY} depthM={bounds.depthM} />
+      <RoomLighting centerY={centerY} depthM={bounds.depthM} screenHeightM={auditorium.screen.heightM} />
     </group>
   );
 }
@@ -361,26 +481,52 @@ function RoomShell({ bounds }: { bounds: ReturnType<typeof getRoomBounds> }) {
   );
 }
 
+/** One instanced mesh for the row platforms and one for their nosing strips. */
 function TieredFloor({ auditorium, widthM }: { auditorium: Auditorium; widthM: number }) {
   const { firstRowDistanceM, rowSpacingM, rowRiseM } = auditorium.room;
+  const rows = auditorium.seatMap.rows;
+  const platformRef = useRef<THREE.InstancedMesh>(null);
+  const nosingRef = useRef<THREE.InstancedMesh>(null);
+  const { invalidate } = useThree();
+
+  useLayoutEffect(() => {
+    const platforms = platformRef.current;
+    const nosings = nosingRef.current;
+    if (!platforms || !nosings) return;
+    const dummy = new THREE.Object3D();
+    const shade = new THREE.Color();
+    rows.forEach((row, index) => {
+      const platformTop = row.index * rowRiseM + 0.06;
+      const height = Math.max(platformTop, 0.08);
+      const z = firstRowDistanceM + row.index * rowSpacingM;
+      dummy.position.set(0, platformTop / 2, z);
+      dummy.scale.set(widthM, height, rowSpacingM + 0.02);
+      dummy.updateMatrix();
+      platforms.setMatrixAt(index, dummy.matrix);
+      platforms.setColorAt(index, shade.set(row.index % 2 ? "#101314" : "#0d1011"));
+      dummy.position.set(0, platformTop + 0.008, z - rowSpacingM / 2 + 0.035);
+      dummy.scale.set(widthM, 0.016, 0.035);
+      dummy.updateMatrix();
+      nosings.setMatrixAt(index, dummy.matrix);
+    });
+    for (const mesh of [platforms, nosings]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+    invalidate();
+  }, [firstRowDistanceM, invalidate, rowRiseM, rowSpacingM, rows, widthM]);
+
   return (
     <group>
-      {auditorium.seatMap.rows.map((row) => {
-        const platformTop = row.index * rowRiseM + 0.06;
-        const z = firstRowDistanceM + row.index * rowSpacingM;
-        return (
-          <group key={row.label}>
-            <mesh position={[0, platformTop / 2, z]}>
-              <boxGeometry args={[widthM, Math.max(platformTop, 0.08), rowSpacingM + 0.02]} />
-              <meshStandardMaterial color={row.index % 2 ? "#101314" : "#0d1011"} roughness={0.98} />
-            </mesh>
-            <mesh position={[0, platformTop + 0.008, z - rowSpacingM / 2 + 0.035]}>
-              <boxGeometry args={[widthM, 0.016, 0.035]} />
-              <meshBasicMaterial color="#242a2c" />
-            </mesh>
-          </group>
-        );
-      })}
+      <instancedMesh ref={platformRef} args={[undefined, undefined, rows.length]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial roughness={0.98} />
+      </instancedMesh>
+      <instancedMesh ref={nosingRef} args={[undefined, undefined, rows.length]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial color="#242a2c" />
+      </instancedMesh>
     </group>
   );
 }
@@ -405,7 +551,7 @@ function Aisles({ auditorium, bounds }: { auditorium: Auditorium; bounds: Return
   );
 }
 
-function CinemaSeats({ auditorium, selectedSeatId }: { auditorium: Auditorium; selectedSeatId: string }) {
+function CinemaSeats({ auditorium, selectedSeatId, sheen }: { auditorium: Auditorium; selectedSeatId: string; sheen: boolean }) {
   const seats = useMemo(() => getAllSeats(auditorium), [auditorium]);
   const chairSeats = useMemo(() => seats.filter((seat) => seat.category !== "wheelchair"), [seats]);
   const wheelchairSeats = useMemo(() => seats.filter((seat) => seat.category === "wheelchair"), [seats]);
@@ -445,7 +591,7 @@ function CinemaSeats({ auditorium, selectedSeatId }: { auditorium: Auditorium; s
       upholstery.set(
         chair.id === selectedSeatId
           ? "#e8692a"
-          : chair.category === "recliner" ? "#7d1219" : chair.category === "premium" ? "#a3161f" : "#9a141c",
+          : chair.category === "recliner" ? "#4f0a10" : chair.category === "premium" ? "#6a0d15" : "#620c13",
       );
 
       dummy.rotation.set(-0.06, 0, 0);
@@ -501,15 +647,27 @@ function CinemaSeats({ auditorium, selectedSeatId }: { auditorium: Auditorium; s
 
   return (
     <group>
-      <instancedMesh ref={cushionRef} args={[undefined, undefined, chairSeats.length]}><primitive attach="geometry" object={geometries.cushion} /><meshStandardMaterial roughness={0.86} metalness={0.02} /></instancedMesh>
-      <instancedMesh ref={backRef} args={[undefined, undefined, chairSeats.length]}><primitive attach="geometry" object={geometries.back} /><meshStandardMaterial roughness={0.9} metalness={0.02} /></instancedMesh>
+      <instancedMesh ref={cushionRef} args={[undefined, undefined, chairSeats.length]}><primitive attach="geometry" object={geometries.cushion} /><VelvetMaterial sheen={sheen} roughness={0.86} /></instancedMesh>
+      <instancedMesh ref={backRef} args={[undefined, undefined, chairSeats.length]}><primitive attach="geometry" object={geometries.back} /><VelvetMaterial sheen={sheen} roughness={0.9} /></instancedMesh>
       <instancedMesh ref={shellRef} args={[undefined, undefined, chairSeats.length]}><primitive attach="geometry" object={geometries.shell} /><meshStandardMaterial color="#111617" roughness={0.72} metalness={0.08} /></instancedMesh>
-      <instancedMesh ref={headRef} args={[undefined, undefined, chairSeats.length]}><primitive attach="geometry" object={geometries.head} /><meshStandardMaterial roughness={0.88} /></instancedMesh>
+      <instancedMesh ref={headRef} args={[undefined, undefined, chairSeats.length]}><primitive attach="geometry" object={geometries.head} /><VelvetMaterial sheen={sheen} roughness={0.88} /></instancedMesh>
       <instancedMesh ref={armRef} args={[undefined, undefined, chairSeats.length * 2]}><primitive attach="geometry" object={geometries.arm} /><meshStandardMaterial color="#1b2022" roughness={0.7} metalness={0.1} /></instancedMesh>
       <instancedMesh ref={supportRef} args={[undefined, undefined, chairSeats.length]}><cylinderGeometry args={[0.045, 0.065, 0.3, 8]} /><meshStandardMaterial color="#15191a" roughness={0.62} metalness={0.24} /></instancedMesh>
       <instancedMesh ref={baseRef} args={[undefined, undefined, chairSeats.length]}><cylinderGeometry args={[0.15, 0.17, 0.04, 12]} /><meshStandardMaterial color="#101314" roughness={0.72} metalness={0.2} /></instancedMesh>
       <instancedMesh ref={wheelchairRef} args={[undefined, undefined, wheelchairSeats.length]}><ringGeometry args={[0.18, 0.25, 20]} /><meshBasicMaterial color="#747474" transparent opacity={0.7} side={THREE.DoubleSide} /></instancedMesh>
     </group>
+  );
+}
+
+/**
+ * Deep red velvet. High tier adds MeshPhysicalMaterial sheen, which catches the
+ * cool screen light along the seat edges; other tiers use the standard model.
+ */
+function VelvetMaterial({ sheen, roughness }: { sheen: boolean; roughness: number }) {
+  return sheen ? (
+    <meshPhysicalMaterial roughness={roughness} metalness={0} sheen={1} sheenRoughness={0.42} sheenColor="#d0656c" />
+  ) : (
+    <meshStandardMaterial roughness={roughness} metalness={0.02} />
   );
 }
 
@@ -541,27 +699,14 @@ function createScreenGeometry(auditorium: Auditorium) {
   return geometry;
 }
 
-function ProjectionScreen({ auditorium, centerY, active }: { auditorium: Auditorium; centerY: number; active: boolean }) {
+function ProjectionScreen({ auditorium, centerY }: { auditorium: Auditorium; centerY: number }) {
   const geometry = useMemo(() => createScreenGeometry(auditorium), [auditorium]);
   const projection = useMemo(() => createProjectionTexture(auditorium.screen.widthM / auditorium.screen.heightM), [auditorium.screen.heightM, auditorium.screen.widthM]);
-  const { invalidate } = useThree();
+  const clock = useSceneClock();
 
-  useEffect(() => {
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    const staticFallback =
-      matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      navigator.hardwareConcurrency <= 4 ||
-      connection?.saveData === true;
-    projection.update((performance.now() - PROJECTION_EPOCH_MS) / 1000);
-    invalidate();
-    if (staticFallback || !active) return;
-
-    const interval = window.setInterval(() => {
-      projection.update((performance.now() - PROJECTION_EPOCH_MS) / 1000);
-      invalidate();
-    }, 100);
-    return () => window.clearInterval(interval);
-  }, [active, invalidate, projection]);
+  // Driven by the shared ~10 FPS scene clock, which already applies the
+  // pause conditions (inactive, reduced motion, <=4 cores, data saver).
+  useEffect(() => clock.subscribe((seconds) => projection.update(seconds)), [clock, projection]);
 
   useEffect(() => () => { geometry.dispose(); projection.texture.dispose(); }, [geometry, projection]);
   return (
@@ -573,30 +718,50 @@ function ProjectionScreen({ auditorium, centerY, active }: { auditorium: Auditor
 }
 
 function AcousticPanels({ bounds }: { bounds: ReturnType<typeof getRoomBounds> }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const { invalidate } = useThree();
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    const shade = new THREE.Color();
+    let index = 0;
+    for (let panel = 0; panel < 6; panel += 1) {
+      const z = 2.4 + panel * ((bounds.depthM - 4.8) / 5);
+      for (const side of [-1, 1]) {
+        dummy.position.set(side * (bounds.widthM / 2 - 0.05), 3.2, z);
+        dummy.rotation.set(0, side > 0 ? -Math.PI / 2 : Math.PI / 2, 0);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(index, dummy.matrix);
+        mesh.setColorAt(index, shade.set(panel % 2 ? "#0f1314" : "#0b0f10"));
+        index += 1;
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    invalidate();
+  }, [bounds, invalidate]);
   return (
-    <group>
-      {Array.from({ length: 6 }, (_, index) => {
-        const z = 2.4 + index * ((bounds.depthM - 4.8) / 5);
-        return [-1, 1].map((side) => (
-          <mesh key={`${side}-${index}`} position={[side * (bounds.widthM / 2 - 0.05), 3.2, z]} rotation-y={side > 0 ? -Math.PI / 2 : Math.PI / 2}>
-            <boxGeometry args={[2.1, 3.4, 0.08]} />
-            <meshStandardMaterial color={index % 2 ? "#0f1314" : "#0b0f10"} roughness={0.96} />
-          </mesh>
-        ));
-      })}
-    </group>
+    <instancedMesh ref={ref} args={[undefined, undefined, 12]}>
+      <boxGeometry args={[2.1, 3.4, 0.08]} />
+      <meshStandardMaterial roughness={0.96} />
+    </instancedMesh>
   );
 }
 
-function RoomLighting({ centerY, depthM }: { centerY: number; depthM: number }) {
+function RoomLighting({ centerY, depthM, screenHeightM }: { centerY: number; depthM: number; screenHeightM: number }) {
   return (
     <>
-      <ambientLight intensity={0.3} />
-      {/* Warm house light so the red upholstery reads during the overhead dive. */}
-      <pointLight position={[0, 7.5, depthM * 0.5]} intensity={34} distance={30} decay={1.6} color="#ffd8c4" />
-      <hemisphereLight args={["#87a4ae", "#040506", 0.38]} />
-      <pointLight position={[0, centerY, 2.2]} intensity={78} distance={44} decay={2} color="#c7d9e0" />
-      <pointLight position={[0, 5.8, depthM * 0.72]} intensity={5} distance={22} decay={2} color="#69838d" />
+      <ambientLight intensity={0.16} />
+      {/* Dim warm house light: keeps the velvet readable during the overhead
+          dive without competing with the cool screen light. */}
+      <pointLight position={[0, 7.5, depthM * 0.5]} intensity={16} distance={28} decay={1.7} color="#ffc9a3" />
+      <hemisphereLight args={["#6f8c98", "#020303", 0.26]} />
+      {/* Screen spill: lowered and pushed out so it rims the front rows'
+          headrests and the audience silhouettes with cool light. */}
+      <pointLight position={[0, centerY - screenHeightM * 0.22, 3.2]} intensity={92} distance={46} decay={1.9} color="#cfe3ec" />
+      <pointLight position={[0, 5.8, depthM * 0.72]} intensity={4} distance={22} decay={2} color="#69838d" />
     </>
   );
 }
