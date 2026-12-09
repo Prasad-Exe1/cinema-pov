@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { waitForMap } from "./qa-helpers.mjs";
 
 const baseUrl = process.env.CINEMA_POV_BASE_URL ?? "http://127.0.0.1:3100";
 const auditoriumPath = "/theatres/amb-cinemas-gachibowli/screen-1-dolby";
@@ -36,13 +37,13 @@ await runCheck("valid seat URL restores preview and Back returns to map", async 
   await page.getByText("G10 Perspective", { exact: false }).first().waitFor();
   if (new URL(page.url()).searchParams.get("seat") !== "G10") throw new Error("Seat query was not preserved");
   await page.goBack();
-  await page.getByRole("heading", { name: "Seat map" }).waitFor();
+  await waitForMap(page);
   if (new URL(page.url()).searchParams.has("seat")) throw new Error("Seat query remained after Back");
 });
 
 await runCheck("invalid seat URL fails safely", async (page) => {
   await page.goto(`${baseUrl}${auditoriumPath}?seat=ZZ99`, { waitUntil: "networkidle" });
-  await page.getByRole("heading", { name: "Seat map" }).waitFor();
+  await waitForMap(page);
   if (new URL(page.url()).searchParams.has("seat")) throw new Error("Invalid seat query was not removed");
 });
 
@@ -52,7 +53,7 @@ await runCheck("reduced motion opens and closes preview", async (page) => {
   await page.getByRole("button", { name: "Experience POV" }).click();
   await page.getByText("G10 Perspective", { exact: false }).first().waitFor();
   await page.getByRole("button", { name: "Back to seat map" }).click();
-  await page.getByRole("heading", { name: "Seat map" }).waitFor();
+  await waitForMap(page);
 }, { reducedMotion: "reduce" });
 
 await runCheck("A/B comparison remains interactive", async (page) => {

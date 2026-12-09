@@ -1,0 +1,6 @@
+{
+  "baseUrl": "http://127.0.0.1:3100",
+  "seat": "K12",
+  "auditoriumPath": "/theatres/prasads-multiplex-abids/screen-4-large-screen",
+  "consoleErrors": []
+}

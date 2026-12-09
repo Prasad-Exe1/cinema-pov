@@ -25,28 +25,28 @@
   ],
   "performance": {
     "mapToPov": {
-      "frames": 20,
-      "medianMs": 33.3,
-      "p95Ms": 799.9,
-      "maxMs": 799.9,
-      "over20ms": 10,
-      "over34ms": 8
+      "frames": 23,
+      "medianMs": 16.7,
+      "p95Ms": 399.9,
+      "maxMs": 633.3,
+      "over20ms": 9,
+      "over34ms": 7
     },
     "seatSwitch": {
-      "frames": 4,
-      "medianMs": 616.7,
-      "p95Ms": 633.4,
-      "maxMs": 633.4,
-      "over20ms": 3,
-      "over34ms": 3
+      "frames": 3,
+      "medianMs": 1033.3,
+      "p95Ms": 1033.3,
+      "maxMs": 1033.3,
+      "over20ms": 1,
+      "over34ms": 1
     },
     "povToMap": {
       "frames": 4,
-      "medianMs": 650,
-      "p95Ms": 1916.5,
-      "maxMs": 1916.5,
+      "medianMs": 616.7,
+      "p95Ms": 633.2,
+      "maxMs": 633.2,
       "over20ms": 3,
-      "over34ms": 2
+      "over34ms": 3
     }
   }
 }
