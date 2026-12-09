@@ -1,0 +1,14 @@
+{
+  "seatSelected": "#f06f2c",
+  "seatAvailable": "#3c4b4d",
+  "seatAvailableCool": "#384648",
+  "seatRecliner": "#433327",
+  "seatAccessible": "#817e9a",
+  "pillBackground": "#402913",
+  "pillText": "#ce8c54",
+  "sightline": "#df9a62",
+  "ctaHighlight": "#5f6064",
+  "ctaTop": "#4d4e52",
+  "ctaMid": "#3e3e43",
+  "ctaRim": "#4a4b4d"
+}
