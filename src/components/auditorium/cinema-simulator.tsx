@@ -347,16 +347,20 @@ export function CinemaSimulator({
             />
           </div>
         </div>
-
-        <MapActionBar
-          primarySeat={primarySeat}
-          metrics={primaryMetrics}
-          compareMode={state.compareMode}
-          awaitingCompare={state.compareMode && !compareSeat}
-          onPreview={() => primarySeat && previewSeat(primarySeat.id)}
-          onCancelCompare={cancelCompare}
-        />
       </motion.div>
+
+      {/* Rendered outside the transformed map wrapper: a transformed ancestor
+          would become the containing block for this fixed sheet. */}
+      <MapActionBar
+        hidden={previewVisible}
+        exiting={state.phase === "exiting"}
+        primarySeat={primarySeat}
+        metrics={primaryMetrics}
+        compareMode={state.compareMode}
+        awaitingCompare={state.compareMode && !compareSeat}
+        onPreview={() => primarySeat && previewSeat(primarySeat.id)}
+        onCancelCompare={cancelCompare}
+      />
 
       {renderSeat ? (
         <motion.section
@@ -475,6 +479,8 @@ export function CinemaSimulator({
             onShare={shareView}
             onRotate={focusFreeLook}
             onReset={() => setResetViewToken((value) => value + 1)}
+            onPrevious={() => switchToOffset(-1)}
+            onNext={() => switchToOffset(1)}
           /> : null}
 
           <AnimatePresence>
@@ -520,6 +526,8 @@ function SimulatorHeader({ theatre, auditorium }: { theatre: Theatre; auditorium
 }
 
 function MapActionBar({
+  hidden,
+  exiting,
   primarySeat,
   metrics,
   compareMode,
@@ -527,6 +535,8 @@ function MapActionBar({
   onPreview,
   onCancelCompare,
 }: {
+  hidden: boolean;
+  exiting: boolean;
   primarySeat: Seat | null;
   metrics: ReturnType<typeof deriveSeatMetrics> | null;
   compareMode: boolean;
@@ -534,6 +544,7 @@ function MapActionBar({
   onPreview: () => void;
   onCancelCompare: () => void;
 }) {
+  const reduceMotion = useReducedMotion();
   const ready = Boolean(primarySeat) && !awaitingCompare;
   const title = awaitingCompare
     ? "Choose seat B"
@@ -549,8 +560,19 @@ function MapActionBar({
       : "Tap any seat to preview its view";
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20">
-      <div className="metal-surface glass mx-auto max-w-[640px] rounded-t-[30px] border-b-0 px-5 pb-[max(0.8rem,env(safe-area-inset-bottom))] pt-2.5 sm:mb-4 sm:rounded-[30px] sm:border-b">
+    <motion.div
+      initial={false}
+      animate={hidden ? { opacity: 0, y: reduceMotion ? 0 : 40 } : { opacity: 1, y: 0 }}
+      transition={{
+        duration: reduceMotion ? 0.12 : 0.36,
+        delay: exiting && !reduceMotion ? 0.7 : 0,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className={cn("fixed inset-x-0 bottom-0 z-20", hidden && "pointer-events-none")}
+      aria-hidden={hidden}
+      inert={hidden}
+    >
+      <div className="metal-surface glass mx-auto max-w-[640px] rounded-t-[30px] border-b-0 bg-[linear-gradient(180deg,rgba(70,71,74,.9),rgba(34,35,37,.94)_70%)] px-5 pb-[max(0.8rem,env(safe-area-inset-bottom))] pt-2.5 sm:mb-4 sm:rounded-[30px] sm:border-b">
         <span className="mx-auto block h-1 w-10 rounded-full bg-white/20" aria-hidden="true" />
         <div className="mt-3 text-center" aria-live="polite">
           <AnimatePresence mode="popLayout" initial={false}>
@@ -583,7 +605,7 @@ function MapActionBar({
             onClick={onPreview}
             disabled={!ready}
             whileTap={ready ? { scale: 0.97 } : undefined}
-            className="metal-action mt-4 flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full text-[17px] font-medium tracking-[-0.01em]"
+            className="metal-action mt-4 flex h-[56px] w-full items-center justify-center gap-2.5 rounded-full text-[19px] font-normal tracking-[-0.01em]"
           >
             Experience POV
             <Camera className="size-[18px] opacity-70" aria-hidden="true" />
@@ -604,7 +626,7 @@ function MapActionBar({
           </p>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -991,15 +1013,33 @@ function DesktopPreviewPanel({
   theatre,
   auditorium,
   activeSeat,
+  onPrevious,
+  onNext,
   ...props
-}: MetricsProps & { theatre: Theatre; auditorium: Auditorium; activeSeat: Seat }) {
+}: MetricsProps & {
+  theatre: Theatre;
+  auditorium: Auditorium;
+  activeSeat: Seat;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
   const metrics = deriveSeatMetrics(auditorium, activeSeat);
   return (
     <aside className="hidden h-dvh overflow-y-auto border-l border-white/[0.08] bg-[#0c0e0f] p-5 lg:flex lg:flex-col">
-      <div className="mb-4">
-        <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-faint">Current viewpoint</p>
-        <h2 className="mt-2 text-2xl font-medium tracking-[-0.04em]">Row {activeSeat.rowLabel}, Seat {activeSeat.number}</h2>
-        <p className="mt-1 text-xs text-muted">{seatCategoryMeta[activeSeat.category].label} · fixed 58° camera lens</p>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-faint">Current viewpoint</p>
+          <h2 className="mt-2 text-2xl font-medium tracking-[-0.04em]">Row {activeSeat.rowLabel}, Seat {activeSeat.number}</h2>
+          <p className="mt-1 text-xs text-muted">{seatCategoryMeta[activeSeat.category].label} · fixed 58° camera lens</p>
+        </div>
+        <div className="mt-1 flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-black/30 p-1">
+          <button type="button" onClick={onPrevious} aria-label="Previous seat" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 hover:bg-white/10">
+            <ChevronLeft className="size-4" />
+          </button>
+          <button type="button" onClick={onNext} aria-label="Next seat" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 hover:bg-white/10">
+            <ChevronRight className="size-4" />
+          </button>
+        </div>
       </div>
       {props.compareMode ? (
         <CompareSwitch
