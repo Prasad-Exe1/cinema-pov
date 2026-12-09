@@ -12,6 +12,7 @@ export function ScreenArc({ widthM }: { widthM: number }) {
         viewBox="0 0 600 48"
         preserveAspectRatio="none"
         aria-hidden="true"
+        data-screen-arc=""
         className="screen-arc-glow absolute inset-x-0 top-1 h-9 w-full overflow-visible"
       >
         <defs>
