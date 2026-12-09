@@ -1,0 +1,150 @@
+{
+  "baseUrl": "http://127.0.0.1:3100",
+  "viewports": [
+    {
+      "label": "320x568",
+      "discoveryOverflow": {
+        "viewport": 320,
+        "body": 320,
+        "document": 320
+      },
+      "selectOverflow": {
+        "viewport": 320,
+        "body": 320,
+        "document": 320
+      },
+      "povOverflow": {
+        "viewport": 320,
+        "body": 320,
+        "document": 320
+      }
+    },
+    {
+      "label": "375x812",
+      "discoveryOverflow": {
+        "viewport": 375,
+        "body": 375,
+        "document": 375
+      },
+      "selectOverflow": {
+        "viewport": 375,
+        "body": 375,
+        "document": 375
+      },
+      "povOverflow": {
+        "viewport": 375,
+        "body": 375,
+        "document": 375
+      }
+    },
+    {
+      "label": "390x844",
+      "discoveryOverflow": {
+        "viewport": 390,
+        "body": 390,
+        "document": 390
+      },
+      "selectOverflow": {
+        "viewport": 390,
+        "body": 390,
+        "document": 390
+      },
+      "povOverflow": {
+        "viewport": 390,
+        "body": 390,
+        "document": 390
+      }
+    },
+    {
+      "label": "430x932",
+      "discoveryOverflow": {
+        "viewport": 430,
+        "body": 430,
+        "document": 430
+      },
+      "selectOverflow": {
+        "viewport": 430,
+        "body": 430,
+        "document": 430
+      },
+      "povOverflow": {
+        "viewport": 430,
+        "body": 430,
+        "document": 430
+      }
+    },
+    {
+      "label": "768x1024",
+      "discoveryOverflow": {
+        "viewport": 768,
+        "body": 768,
+        "document": 768
+      },
+      "selectOverflow": {
+        "viewport": 768,
+        "body": 768,
+        "document": 768
+      },
+      "povOverflow": {
+        "viewport": 768,
+        "body": 768,
+        "document": 768
+      }
+    },
+    {
+      "label": "1440x900",
+      "discoveryOverflow": {
+        "viewport": 1440,
+        "body": 1440,
+        "document": 1440
+      },
+      "selectOverflow": {
+        "viewport": 1440,
+        "body": 1440,
+        "document": 1440
+      },
+      "povOverflow": {
+        "viewport": 1440,
+        "body": 1440,
+        "document": 1440
+      }
+    },
+    {
+      "label": "1920x1080",
+      "discoveryOverflow": {
+        "viewport": 1920,
+        "body": 1920,
+        "document": 1920
+      },
+      "selectOverflow": {
+        "viewport": 1920,
+        "body": 1920,
+        "document": 1920
+      },
+      "povOverflow": {
+        "viewport": 1920,
+        "body": 1920,
+        "document": 1920
+      }
+    }
+  ],
+  "interactions": [
+    {
+      "name": "discovery search filters real theatre data",
+      "status": "passed"
+    },
+    {
+      "name": "staged seat, URL, free-look focus, details, share, Back",
+      "status": "passed"
+    },
+    {
+      "name": "A/B comparison and viewpoint switching",
+      "status": "passed"
+    },
+    {
+      "name": "reduced motion enters and exits",
+      "status": "passed"
+    }
+  ],
+  "consoleErrors": []
+}

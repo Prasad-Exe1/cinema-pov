@@ -1,0 +1,21 @@
+{
+  "checks": [
+    {
+      "name": "valid seat URL restores preview and Back returns to map",
+      "status": "passed"
+    },
+    {
+      "name": "invalid seat URL fails safely",
+      "status": "passed"
+    },
+    {
+      "name": "reduced motion opens and closes preview",
+      "status": "passed"
+    },
+    {
+      "name": "A/B comparison remains interactive",
+      "status": "passed"
+    }
+  ],
+  "consoleErrors": []
+}

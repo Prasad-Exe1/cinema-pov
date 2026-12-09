@@ -1,0 +1,52 @@
+{
+  "baseUrl": "http://127.0.0.1:3100",
+  "label": "final",
+  "consoleErrors": [],
+  "screenshots": [
+    "visual-qa/final/screenshots/desktop-overhead-map.png",
+    "visual-qa/final/screenshots/desktop-front-center-B6.png",
+    "visual-qa/final/screenshots/desktop-front-side-B1.png",
+    "visual-qa/final/screenshots/desktop-middle-center-G10.png",
+    "visual-qa/final/screenshots/desktop-middle-side-G1.png",
+    "visual-qa/final/screenshots/desktop-rear-center-L7.png",
+    "visual-qa/final/screenshots/desktop-rear-side-L1.png",
+    "visual-qa/final/screenshots/mobile-overhead-map.png",
+    "visual-qa/final/screenshots/mobile-front-center-B6.png",
+    "visual-qa/final/screenshots/mobile-front-side-B1.png",
+    "visual-qa/final/screenshots/mobile-middle-center-G10.png",
+    "visual-qa/final/screenshots/mobile-middle-side-G1.png",
+    "visual-qa/final/screenshots/mobile-rear-center-L7.png",
+    "visual-qa/final/screenshots/mobile-rear-side-L1.png"
+  ],
+  "recordings": [
+    "visual-qa/final/recordings/mobile-map-to-pov.webm",
+    "visual-qa/final/recordings/mobile-pov-to-another-seat.webm",
+    "visual-qa/final/recordings/mobile-pov-to-map.webm"
+  ],
+  "performance": {
+    "mapToPov": {
+      "frames": 20,
+      "medianMs": 33.3,
+      "p95Ms": 799.9,
+      "maxMs": 799.9,
+      "over20ms": 10,
+      "over34ms": 8
+    },
+    "seatSwitch": {
+      "frames": 4,
+      "medianMs": 616.7,
+      "p95Ms": 633.4,
+      "maxMs": 633.4,
+      "over20ms": 3,
+      "over34ms": 3
+    },
+    "povToMap": {
+      "frames": 4,
+      "medianMs": 650,
+      "p95Ms": 1916.5,
+      "maxMs": 1916.5,
+      "over20ms": 3,
+      "over34ms": 2
+    }
+  }
+}
