@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/geometry.test.ts src/lib/seat-url.test.ts src/store/seat-selection.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/geometry.test.ts src/lib/seat-url.test.ts src/lib/hud-metrics.test.ts src/store/seat-selection.test.ts",
+    "qa": "node visual-qa/run-qa.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",

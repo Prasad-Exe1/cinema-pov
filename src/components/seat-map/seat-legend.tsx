@@ -3,7 +3,7 @@
 import type { SeatCategory } from "@/types/cinema";
 import { cn } from "@/lib/utils";
 
-const swatch = "inline-block size-2.5 rounded-[3px]";
+const swatch = "inline-block size-2.5 rounded-full";
 
 export function SeatLegend({
   categories,
@@ -17,17 +17,20 @@ export function SeatLegend({
       aria-label="Seat legend"
       className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 py-4 text-[10px] text-muted"
     >
-      <LegendItem className="bg-[#3a3e40]" label="Available" />
+      <LegendItem className="bg-seat-available" label="Available" />
+      {categories.includes("premium") ? (
+        <LegendItem className="bg-seat-premium" label="Premium" />
+      ) : null}
       <LegendItem className="border border-[#4a4f51]" label="Excluded" />
       {categories.includes("recliner") ? (
-        <LegendItem className="bg-[#5b2a31]" label="Recliner" />
+        <LegendItem className="bg-seat-recliner" label="Recliner" />
       ) : null}
       {categories.includes("wheelchair") ? (
-        <LegendItem className="border border-dashed border-[#6c7274]" label="Accessible" />
+        <LegendItem className="bg-seat-accessible" label="Accessible" />
       ) : null}
-      <LegendItem className="bg-accent" label={compareMode ? "Seat A" : "Selected"} />
+      <LegendItem className="rounded-[3px] bg-seat-selected" label={compareMode ? "Seat A" : "Selected"} />
       {compareMode ? (
-        <LegendItem className="border-[1.5px] border-accent bg-accent/15" label="Seat B" />
+        <LegendItem className="border-[1.5px] border-seat-selected bg-seat-selected/15" label="Seat B" />
       ) : null}
     </ul>
   );

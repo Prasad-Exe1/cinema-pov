@@ -2,14 +2,16 @@
 
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from "framer-motion";
 import {
+  Camera,
   ChevronLeft,
   ChevronRight,
-  Columns2,
+  Hand,
   Info,
+  Link2,
   LocateFixed,
   Map,
   Rotate3D,
-  Share2,
+  Shuffle,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -21,13 +23,22 @@ import {
   preloadPovScene,
 } from "@/components/preview/pov-preview-canvas";
 import { SeatMap } from "@/components/seat-map/seat-map";
-import { GeometryConfidenceBadge } from "@/components/theatre/geometry-confidence-badge";
+import {
+  GeometryConfidenceBadge,
+  GeometryPill,
+} from "@/components/theatre/geometry-confidence-badge";
 import {
   deriveSeatMetrics,
   getAllSeats,
   getSeatById,
   getSelectableSeats,
 } from "@/lib/geometry";
+import {
+  describeSeatPosition,
+  formatHudDistance,
+  formatVerticalAngle,
+  getTheatreShortName,
+} from "@/lib/hud-metrics";
 import { seatCategoryMeta } from "@/lib/seat-meta";
 import { buildSeatViewUrl, readSeatIdFromLocation } from "@/lib/seat-url";
 import { cn } from "@/lib/utils";
@@ -54,6 +65,7 @@ export function CinemaSimulator({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [resetViewToken, setResetViewToken] = useState(0);
   const [announcement, setAnnouncement] = useState("");
+  const [dragHintToken, setDragHintToken] = useState(0);
 
   const state = useSeatSelection();
   const {
@@ -287,10 +299,20 @@ export function CinemaSimulator({
     }
   }
 
+  // Rotate Camera: recentre free-look, focus the canvas for arrow keys and
+  // show a short drag hint.
   function focusFreeLook() {
+    setResetViewToken((value) => value + 1);
+    setDragHintToken((value) => value + 1);
     previewRef.current?.querySelector<HTMLCanvasElement>("canvas")?.focus();
-    setAnnouncement("Camera controls active. Drag to rotate or use the arrow keys.");
+    setAnnouncement("View recentred. Drag to look around or use the arrow keys.");
   }
+
+  useEffect(() => {
+    if (dragHintToken === 0) return;
+    const timeout = window.setTimeout(() => setDragHintToken(0), 2600);
+    return () => window.clearTimeout(timeout);
+  }, [dragHintToken]);
 
   return (
     <main className="relative min-h-dvh overflow-hidden bg-[#050607] text-[#f4f4f2]">
@@ -313,7 +335,7 @@ export function CinemaSimulator({
         aria-hidden={previewVisible}
       >
         <SimulatorHeader theatre={theatre} auditorium={auditorium} />
-        <div className="mx-auto w-full max-w-[1120px] px-2 pb-40 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1120px] px-2 pb-64 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-[900px]">
             <SeatMap
               auditorium={auditorium}
@@ -325,16 +347,20 @@ export function CinemaSimulator({
             />
           </div>
         </div>
-
-        <MapActionBar
-          primarySeat={primarySeat}
-          metrics={primaryMetrics}
-          compareMode={state.compareMode}
-          awaitingCompare={state.compareMode && !compareSeat}
-          onPreview={() => primarySeat && previewSeat(primarySeat.id)}
-          onCancelCompare={cancelCompare}
-        />
       </motion.div>
+
+      {/* Rendered outside the transformed map wrapper: a transformed ancestor
+          would become the containing block for this fixed sheet. */}
+      <MapActionBar
+        hidden={previewVisible}
+        exiting={state.phase === "exiting"}
+        primarySeat={primarySeat}
+        metrics={primaryMetrics}
+        compareMode={state.compareMode}
+        awaitingCompare={state.compareMode && !compareSeat}
+        onPreview={() => primarySeat && previewSeat(primarySeat.id)}
+        onCancelCompare={cancelCompare}
+      />
 
       {renderSeat ? (
         <motion.section
@@ -342,7 +368,7 @@ export function CinemaSimulator({
           key="immersive-preview"
           role={previewVisible ? "dialog" : undefined}
           aria-modal={previewVisible ? "true" : undefined}
-          aria-label={previewVisible ? `View from seat ${renderSeat.id}` : undefined}
+          aria-label={previewVisible ? `${renderSeat.id} Perspective` : undefined}
           aria-hidden={!previewVisible}
           initial={false}
           animate={{ opacity: state.phase === "map" || state.phase === "exiting" ? 0 : 1 }}
@@ -378,6 +404,24 @@ export function CinemaSimulator({
             />
             <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/70 to-transparent" />
 
+            <AnimatePresence>
+              {previewVisible && dragHintToken > 0 ? (
+                <motion.div
+                  key={dragHintToken}
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.25 }}
+                  className="pointer-events-none absolute inset-x-0 top-[38%] z-10 flex justify-center"
+                  aria-hidden="true"
+                >
+                  <span className="metal-surface glass inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[13px] text-ink">
+                    <Hand className="size-4 text-muted" /> Drag to look around
+                  </span>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+
             {previewVisible && activeSeat ? (
               <PreviewTopBar
                 closeButtonRef={closeButtonRef}
@@ -393,6 +437,7 @@ export function CinemaSimulator({
               (state.phase === "preview" || state.phase === "comparing" || state.phase === "switchingSeat") ? (
                 <MobileMetricsSheet
                   key="pov-sheet"
+                  theatre={theatre}
                   auditorium={auditorium}
                   expanded={metricsExpanded}
                   setExpanded={setMetricsExpanded}
@@ -419,6 +464,7 @@ export function CinemaSimulator({
           </div>
 
           {previewVisible && activeSeat ? <DesktopPreviewPanel
+            theatre={theatre}
             auditorium={auditorium}
             activeSeat={activeSeat}
             primaryMetrics={primaryMetrics}
@@ -433,6 +479,8 @@ export function CinemaSimulator({
             onShare={shareView}
             onRotate={focusFreeLook}
             onReset={() => setResetViewToken((value) => value + 1)}
+            onPrevious={() => switchToOffset(-1)}
+            onNext={() => switchToOffset(1)}
           /> : null}
 
           <AnimatePresence>
@@ -456,28 +504,30 @@ export function CinemaSimulator({
 function SimulatorHeader({ theatre, auditorium }: { theatre: Theatre; auditorium: Auditorium }) {
   return (
     <header className="mx-auto w-full max-w-[1120px] px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
-      <div className="flex h-14 items-center justify-between">
-        <Link href={`/theatres/${theatre.slug}`} className="app-icon-button" aria-label={`Back to ${theatre.name}`}>
-          <ChevronLeft className="size-[18px]" />
+      <div className="flex h-16 items-center justify-between">
+        <Link href={`/theatres/${theatre.slug}`} className="app-icon-button glass size-12" aria-label={`Back to ${theatre.name}`}>
+          <ChevronLeft className="size-5" />
         </Link>
-        <div className="min-w-0 px-4 text-center">
-          <h1 className="truncate text-[17px] font-semibold tracking-[-0.02em]">{theatre.name}</h1>
-          <p className="mt-0.5 truncate text-[11px] text-faint">
-            {auditorium.name} · {auditorium.formatLabel}
-          </p>
+        <div className="min-w-0 px-3 text-center">
+          <p className="truncate text-[22px] font-medium tracking-[-0.025em] text-ink" aria-hidden="true">Cinema POV</p>
+          <h1 className="mt-0.5 truncate text-[12px] text-muted">
+            {theatre.name} / {auditorium.name} · {auditorium.formatLabel}
+          </h1>
         </div>
-        <Link href="/about" className="app-icon-button" aria-label="About geometry and confidence">
+        <Link href="/about" className="app-icon-button glass size-12" aria-label="About geometry and confidence">
           <Info className="size-[18px]" />
         </Link>
       </div>
-      <div className="mt-2 flex justify-center">
-        <GeometryConfidenceBadge status={auditorium.geometryStatus} compact />
+      <div className="mt-1.5 flex justify-center">
+        <GeometryPill status={auditorium.geometryStatus} />
       </div>
     </header>
   );
 }
 
 function MapActionBar({
+  hidden,
+  exiting,
   primarySeat,
   metrics,
   compareMode,
@@ -485,6 +535,8 @@ function MapActionBar({
   onPreview,
   onCancelCompare,
 }: {
+  hidden: boolean;
+  exiting: boolean;
   primarySeat: Seat | null;
   metrics: ReturnType<typeof deriveSeatMetrics> | null;
   compareMode: boolean;
@@ -492,58 +544,89 @@ function MapActionBar({
   onPreview: () => void;
   onCancelCompare: () => void;
 }) {
+  const reduceMotion = useReducedMotion();
   const ready = Boolean(primarySeat) && !awaitingCompare;
+  const title = awaitingCompare
+    ? "Choose seat B"
+    : primarySeat
+      ? `Row ${primarySeat.rowLabel}, Seat ${primarySeat.number}`
+      : "Choose your seat";
+  const subtitle = awaitingCompare
+    ? primarySeat
+      ? `Seat A (${primarySeat.id}) stays selected`
+      : "Seat A stays selected"
+    : metrics
+      ? `${metrics.distanceToScreenM.toFixed(1)} m from the screen`
+      : "Tap any seat to preview its view";
+
   return (
-    <div className="safe-bottom fixed inset-x-0 bottom-0 z-20">
-      <div className="mx-auto flex max-w-[640px] items-center gap-4 rounded-t-[28px] border-t border-white/[0.06] bg-[#141617]/95 px-5 pb-2 pt-4 shadow-[0_-24px_60px_rgba(0,0,0,.5)] backdrop-blur-xl sm:mb-4 sm:rounded-[28px] sm:border">
-        <div className="min-w-0 flex-1" aria-live="polite">
-          <p className="truncate text-[11px] text-faint">
-            {awaitingCompare
-              ? "Seat A stays selected"
-              : primarySeat
-                ? `Row ${primarySeat.rowLabel} · Seat ${primarySeat.number}`
-                : "Choose your seat"}
-          </p>
+    <motion.div
+      initial={false}
+      animate={hidden ? { opacity: 0, y: reduceMotion ? 0 : 40 } : { opacity: 1, y: 0 }}
+      transition={{
+        duration: reduceMotion ? 0.12 : 0.36,
+        delay: exiting && !reduceMotion ? 0.7 : 0,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className={cn("fixed inset-x-0 bottom-0 z-20", hidden && "pointer-events-none")}
+      aria-hidden={hidden}
+      inert={hidden}
+    >
+      <div className="metal-surface glass mx-auto max-w-[640px] rounded-t-[30px] border-b-0 bg-[linear-gradient(180deg,rgba(70,71,74,.9),rgba(34,35,37,.94)_70%)] px-5 pb-[max(0.8rem,env(safe-area-inset-bottom))] pt-2.5 sm:mb-4 sm:rounded-[30px] sm:border-b">
+        <span className="mx-auto block h-1 w-10 rounded-full bg-white/20" aria-hidden="true" />
+        <div className="mt-3 text-center" aria-live="polite">
           <AnimatePresence mode="popLayout" initial={false}>
-            <motion.p
+            <motion.div
               key={awaitingCompare ? "b" : primarySeat?.id ?? "none"}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-0.5 truncate text-[19px] font-semibold tracking-[-0.02em]"
             >
-              {awaitingCompare
-                ? "Choose seat B"
-                : metrics
-                  ? `${metrics.distanceToScreenM.toFixed(1)} m to screen`
-                  : "—"}
-            </motion.p>
+              <h2 className="truncate text-[22px] font-medium leading-tight tracking-[-0.025em] text-ink">
+                {title}
+              </h2>
+              <p className="mt-0.5 truncate text-[13px] text-muted">{subtitle}</p>
+            </motion.div>
           </AnimatePresence>
         </div>
-        {compareMode ? (
-          <button type="button" onClick={onCancelCompare} className="h-12 rounded-full border border-white/12 px-5 text-sm text-muted">
-            Cancel
+
+        {awaitingCompare ? (
+          <button
+            type="button"
+            onClick={onCancelCompare}
+            className="metal-surface glass mt-4 h-[54px] w-full rounded-full text-[15px] text-muted"
+          >
+            Cancel compare
           </button>
-        ) : null}
-        {!awaitingCompare ? (
+        ) : (
           <motion.button
             type="button"
             onClick={onPreview}
             disabled={!ready}
-            whileTap={ready ? { scale: 0.96 } : undefined}
-            animate={{
-              backgroundColor: ready ? "#74dfa0" : "#232627",
-              color: ready ? "#0c2316" : "#5d6264",
-            }}
-            transition={{ duration: 0.25 }}
-            className="h-12 shrink-0 rounded-full px-8 text-[15px] font-semibold"
+            whileTap={ready ? { scale: 0.97 } : undefined}
+            className="metal-action mt-4 flex h-[56px] w-full items-center justify-center gap-2.5 rounded-full text-[19px] font-normal tracking-[-0.01em]"
           >
-            View seat
+            Experience POV
+            <Camera className="size-[18px] opacity-70" aria-hidden="true" />
           </motion.button>
-        ) : null}
+        )}
+
+        {compareMode && !awaitingCompare ? (
+          <button
+            type="button"
+            onClick={onCancelCompare}
+            className="mx-auto mt-1 flex h-8 items-center px-3 text-[11px] text-faint underline-offset-4 hover:text-muted hover:underline"
+          >
+            Exit compare
+          </button>
+        ) : (
+          <p className="mt-2.5 text-center text-[11px] text-faint">
+            {awaitingCompare ? "Tap another seat to compare" : "Swap seats to compare"}
+          </p>
+        )}
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -565,28 +648,37 @@ function PreviewTopBar({
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
-      className="absolute inset-x-0 top-0 z-10 grid grid-cols-[2.75rem_1fr_2.75rem] items-center p-4 pt-[max(1rem,env(safe-area-inset-top))] sm:p-5"
+      className="absolute inset-x-0 top-0 z-10 grid grid-cols-[3rem_1fr_3rem] items-center gap-2 p-4 pt-[max(1rem,env(safe-area-inset-top))] sm:p-5"
     >
-      <button ref={closeButtonRef} type="button" onClick={onBack} className="app-icon-button border-white/10 bg-black/45 backdrop-blur-md" aria-label="Back to seat map">
-        <ChevronLeft className="size-[18px]" />
+      <button
+        ref={closeButtonRef}
+        type="button"
+        onClick={onBack}
+        className="app-icon-button glass size-12"
+        aria-label="Back to seat map"
+      >
+        <ChevronLeft className="size-5" />
       </button>
-      <div className="flex justify-center">
-        <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/45 px-4 py-2 text-[13px] backdrop-blur-md">
-          <span className="size-1.5 rounded-full bg-accent shadow-[0_0_8px_rgba(116,223,160,.8)]" aria-hidden="true" />
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span
-              key={seat.id}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-            >
-              View from {seat.id}
-            </motion.span>
-          </AnimatePresence>
-        </div>
+      <div className="flex min-w-0 justify-center">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.h2
+            key={seat.id}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+            className="truncate text-[22px] font-semibold tracking-[-0.025em] text-ink [text-shadow:0_2px_18px_rgba(0,0,0,.6)] sm:text-[24px]"
+          >
+            {seat.id} Perspective
+          </motion.h2>
+        </AnimatePresence>
       </div>
-      <button type="button" onClick={onDetails} className="app-icon-button hidden border-white/10 bg-black/45 backdrop-blur-md lg:inline-flex" aria-label={`${geometryStatus} geometry details`}>
+      <button
+        type="button"
+        onClick={onDetails}
+        className="app-icon-button glass hidden size-12 lg:inline-flex"
+        aria-label={`${geometryStatus} geometry details`}
+      >
         <Info className="size-[18px]" />
       </button>
     </motion.div>
@@ -619,7 +711,13 @@ function viewLabel(metrics: ReturnType<typeof deriveSeatMetrics>) {
 
 const sheetSpring = { type: "spring", damping: 34, stiffness: 340, mass: 0.9 } as const;
 
+/**
+ * Mobile POV HUD. Collapsed, it is the reference HUD: glass metrics strip,
+ * three glass actions and a venue footer floating over the scene. Swipe up (or
+ * tap the handle) to expand the full metrics, score, seat stepper and details.
+ */
 function MobileMetricsSheet({
+  theatre,
   auditorium,
   expanded,
   setExpanded,
@@ -630,6 +728,7 @@ function MobileMetricsSheet({
   onDetails,
   ...props
 }: MetricsProps & {
+  theatre: Theatre;
   auditorium: Auditorium;
   expanded: boolean;
   setExpanded: (value: boolean) => void;
@@ -642,7 +741,7 @@ function MobileMetricsSheet({
   const reduceMotion = useReducedMotion();
   const dragControls = useDragControls();
   const seat = metrics.seat;
-  const side = Math.abs(metrics.horizontalOffsetM) < 0.15 ? "on centre" : metrics.horizontalOffsetM < 0 ? "left of centre" : "right of centre";
+  const startDrag = (event: React.PointerEvent) => dragControls.start(event);
 
   return (
     <motion.div
@@ -659,65 +758,23 @@ function MobileMetricsSheet({
         if (info.offset.y < -36 || info.velocity.y < -400) setExpanded(true);
         else if (info.offset.y > 36 || info.velocity.y > 400) setExpanded(false);
       }}
-      className="absolute inset-x-0 bottom-0 z-20 w-full overflow-hidden rounded-t-[30px] border-t border-white/[0.07] bg-[#141617]/[0.97] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-24px_70px_rgba(0,0,0,.6)] backdrop-blur-xl lg:hidden"
+      className="absolute inset-x-0 bottom-0 z-20 w-full px-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
     >
       <div
-        onPointerDown={(event) => dragControls.start(event)}
-        className="touch-none select-none px-5 pt-2.5"
-      >
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 -top-16 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent"
+      />
+
+      <div onPointerDown={startDrag} className="relative touch-none select-none">
         <button
           type="button"
           onClick={() => setExpanded(!expanded)}
           aria-expanded={expanded}
           aria-label={expanded ? "Collapse seat details" : "Expand seat details"}
-          className="mx-auto flex h-5 w-16 items-start justify-center"
+          className="mx-auto flex h-6 w-20 items-center justify-center"
         >
-          <span className="h-1 w-9 rounded-full bg-white/20" />
+          <span className="h-1 w-9 rounded-full bg-white/25" />
         </button>
-
-        <div className="mt-1 flex items-start justify-between gap-4">
-          <SwapText id={seat.id} className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
-              {viewLabel(metrics)}
-            </p>
-            <h2 className="mt-1.5 truncate text-[24px] font-semibold leading-tight tracking-[-0.03em]">
-              Row {seat.rowLabel}, Seat {seat.number}
-            </h2>
-            <p className="mt-0.5 text-[12px] text-faint">
-              {seatCategoryMeta[seat.category].label} · score {metrics.immersionScore}
-            </p>
-          </SwapText>
-          <MiniSeatMap auditorium={auditorium} activeSeatId={seat.id} />
-        </div>
-      </div>
-
-      <dl className="mx-5 mt-4 grid grid-cols-3 gap-2">
-        <SheetMetric id={seat.id} value={`${metrics.distanceToScreenM.toFixed(1)} m`} label="to screen" />
-        <SheetMetric id={seat.id} value={`${Math.round(metrics.horizontalScreenAngleDeg)}°`} label="field of view" />
-        <SheetMetric
-          id={seat.id}
-          value={Math.abs(metrics.horizontalOffsetM) < 0.15 ? "0 m" : `${Math.abs(metrics.horizontalOffsetM).toFixed(1)} m`}
-          label={side}
-        />
-      </dl>
-
-      <div className="mx-5 mt-3 grid grid-cols-[1fr_1.45fr] gap-2.5">
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.97 }}
-          onClick={props.onMap}
-          className="h-[52px] rounded-full border border-white/14 text-[15px] font-semibold text-ink"
-        >
-          Change seat
-        </motion.button>
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.97 }}
-          onClick={props.onShare}
-          className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-[#f1f1ee] text-[15px] font-semibold text-[#111314]"
-        >
-          <Share2 className="size-4" /> Share view
-        </motion.button>
       </div>
 
       <AnimatePresence initial={false}>
@@ -728,10 +785,24 @@ function MobileMetricsSheet({
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden"
+            className="relative overflow-hidden"
           >
-            <div className="max-h-[52dvh] overflow-y-auto px-3 pb-2 pt-4">
-              <div className="mb-3 flex items-center justify-between gap-2 px-2">
+            <div className="metal-surface glass mb-2.5 max-h-[50dvh] overflow-y-auto rounded-[24px] px-2 pb-3 pt-4">
+              <div className="flex items-start justify-between gap-4 px-3">
+                <SwapText id={seat.id} className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
+                    {viewLabel(metrics)}
+                  </p>
+                  <h3 className="mt-1.5 truncate text-[22px] font-semibold leading-tight tracking-[-0.03em]">
+                    Row {seat.rowLabel}, Seat {seat.number}
+                  </h3>
+                  <p className="mt-0.5 text-[12px] text-faint">
+                    {seatCategoryMeta[seat.category].label} · score {metrics.immersionScore}
+                  </p>
+                </SwapText>
+                <MiniSeatMap auditorium={auditorium} activeSeatId={seat.id} />
+              </div>
+              <div className="my-3 flex items-center justify-between gap-2 px-3">
                 <div className="flex items-center gap-1 rounded-full border border-white/10 bg-black/30 p-1">
                   <button type="button" onClick={onPrevious} aria-label="Previous seat" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 hover:bg-white/10">
                     <ChevronLeft className="size-4" />
@@ -741,7 +812,7 @@ function MobileMetricsSheet({
                     <ChevronRight className="size-4" />
                   </button>
                 </div>
-                <button type="button" onClick={onDetails} className="inline-flex h-11 items-center gap-1.5 rounded-full border border-white/10 px-4 text-[11px] text-muted">
+                <button type="button" onClick={onDetails} aria-label="Geometry details" className="inline-flex h-11 items-center gap-1.5 rounded-full border border-white/10 px-4 text-[11px] text-muted">
                   <Info className="size-3.5" /> Geometry
                 </button>
               </div>
@@ -758,27 +829,33 @@ function MobileMetricsSheet({
               ) : (
                 <PovMetricsSheet metrics={metrics} geometryStatus={geometryStatus} />
               )}
-              <PovToolbar
-                compareMode={props.compareMode}
-                onRotate={props.onRotate}
-                onCompare={props.compareMode ? props.onCancelCompare : props.onCompare}
-                onShare={props.onShare}
-              />
               <PreviewActions {...props} />
             </div>
           </motion.div>
-        ) : (
-          <motion.p
-            key="hint"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="mt-3 text-center text-[10px] text-faint"
-          >
-            Swipe up for full metrics &amp; compare
-          </motion.p>
-        )}
+        ) : null}
       </AnimatePresence>
+
+      <div className="relative">
+        {props.compareMode ? (
+          <CompareSwitch
+            primaryMetrics={props.primaryMetrics}
+            compareMetrics={props.compareMetrics}
+            activeSlot={props.activeSlot}
+            onSlotChange={props.onSlotChange}
+            onChooseSeat={props.onMap}
+          />
+        ) : null}
+        <div onPointerDown={startDrag} className="touch-none select-none">
+          <HudMetricsStrip metrics={metrics} auditorium={auditorium} />
+        </div>
+        <PovToolbar
+          compareMode={props.compareMode}
+          onRotate={props.onRotate}
+          onCompare={props.compareMode ? props.onCancelCompare : props.onCompare}
+          onShare={props.onShare}
+        />
+        <VenueFooter theatre={theatre} className="mt-3" />
+      </div>
     </motion.div>
   );
 }
@@ -800,14 +877,97 @@ function SwapText({ id, className, children }: { id: string; className?: string;
   );
 }
 
-function SheetMetric({ id, value, label }: { id: string; value: string; label: string }) {
+/** The reference HUD strip: Distance · Vertical Angle · Position. */
+function HudMetricsStrip({
+  metrics,
+  auditorium,
+  className,
+}: {
+  metrics: ReturnType<typeof deriveSeatMetrics>;
+  auditorium: Auditorium;
+  className?: string;
+}) {
+  const position = describeSeatPosition(metrics, auditorium.seatMap);
+  const id = metrics.seat.id;
   return (
-    <div className="overflow-hidden rounded-[16px] border border-white/[0.06] bg-white/[0.035] px-3 py-3">
-      <SwapText id={id}>
-        <dd className="text-[19px] font-semibold tracking-[-0.02em] text-ink">{value}</dd>
-        <dt className="mt-0.5 text-[10px] text-faint">{label}</dt>
-      </SwapText>
+    <dl
+      aria-label={`Seat ${id} at a glance`}
+      className={cn(
+        "metal-surface glass grid grid-cols-3 divide-x divide-white/[0.09] rounded-[22px] py-3",
+        className,
+      )}
+    >
+      <HudMetric id={id} label="Distance" value={formatHudDistance(metrics.distanceToScreenM)} />
+      <HudMetric id={id} label="Vertical Angle" value={formatVerticalAngle(metrics.verticalPitchDeg)} />
+      <HudMetric id={id} label="Position" value={position.label} />
+    </dl>
+  );
+}
+
+function HudMetric({ id, label, value }: { id: string; label: string; value: string }) {
+  return (
+    <div className="min-w-0 overflow-hidden px-2 text-center">
+      <dt className="truncate text-[11px] text-muted">{label}:</dt>
+      <dd className="mt-1">
+        <SwapText id={id} className="truncate text-[19px] font-medium tracking-[-0.02em] text-ink">
+          {value}
+        </SwapText>
+      </dd>
     </div>
+  );
+}
+
+function CompareSwitch({
+  primaryMetrics,
+  compareMetrics,
+  activeSlot,
+  onSlotChange,
+  onChooseSeat,
+}: {
+  primaryMetrics: ReturnType<typeof deriveSeatMetrics> | null;
+  compareMetrics: ReturnType<typeof deriveSeatMetrics> | null;
+  activeSlot: "primary" | "secondary";
+  onSlotChange: (slot: "primary" | "secondary") => void;
+  onChooseSeat: () => void;
+}) {
+  const slots = [
+    { slot: "primary" as const, label: "A", metrics: primaryMetrics },
+    { slot: "secondary" as const, label: "B", metrics: compareMetrics },
+  ];
+  return (
+    <div role="group" aria-label="Compare seats" className="metal-surface glass mb-2.5 grid grid-cols-2 gap-1 rounded-full p-1">
+      {slots.map(({ slot, label, metrics }) => {
+        const active = activeSlot === slot && Boolean(metrics);
+        return (
+          <button
+            key={slot}
+            type="button"
+            aria-pressed={active}
+            aria-label={
+              metrics
+                ? `Seat ${label}, ${metrics.seat.id}, score ${metrics.immersionScore}. Tap to preview`
+                : `Seat ${label}, not selected. Choose a seat`
+            }
+            onClick={() => (metrics ? onSlotChange(slot) : onChooseSeat())}
+            className={cn(
+              "flex h-10 items-center justify-center gap-2 rounded-full text-[13px] transition-colors",
+              active ? "bg-accent text-on-accent" : "text-muted hover:text-ink",
+            )}
+          >
+            <span className="font-semibold">{label}</span>
+            <span>{metrics ? metrics.seat.id : "Choose"}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function VenueFooter({ theatre, className }: { theatre: Theatre; className?: string }) {
+  return (
+    <p className={cn("text-center text-[12px] text-faint", className)}>
+      {getTheatreShortName(theatre)} · {theatre.city}
+    </p>
   );
 }
 
@@ -832,8 +992,16 @@ function MiniSeatMap({ auditorium, activeSeatId }: { auditorium: Auditorium; act
             y={y - (active ? 1.8 : 1)}
             width={active ? 3.6 : 2}
             height={active ? 3.6 : 2}
-            rx={active ? 0.9 : 0.4}
-            fill={active ? "#74dfa0" : seat.category === "recliner" ? "#5b2a31" : "#43484a"}
+            rx={active ? 0.9 : 1}
+            fill={
+              active
+                ? "var(--color-seat-selected)"
+                : seat.category === "recliner"
+                  ? "var(--color-seat-recliner)"
+                  : seat.category === "wheelchair"
+                    ? "var(--color-seat-accessible)"
+                    : "var(--color-seat-available)"
+            }
           />
         );
       })}
@@ -841,49 +1009,87 @@ function MiniSeatMap({ auditorium, activeSeatId }: { auditorium: Auditorium; act
   );
 }
 
-function DesktopPreviewPanel({ auditorium, activeSeat, ...props }: MetricsProps & { auditorium: Auditorium; activeSeat: Seat }) {
+function DesktopPreviewPanel({
+  theatre,
+  auditorium,
+  activeSeat,
+  onPrevious,
+  onNext,
+  ...props
+}: MetricsProps & {
+  theatre: Theatre;
+  auditorium: Auditorium;
+  activeSeat: Seat;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
   const metrics = deriveSeatMetrics(auditorium, activeSeat);
   return (
-    <aside className="hidden h-dvh overflow-y-auto border-l border-white/[0.08] bg-[#101314] p-5 lg:flex lg:flex-col">
-      <div className="mb-5">
-        <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-faint">Current viewpoint</p>
-        <h2 className="mt-2 text-2xl font-medium tracking-[-0.04em]">Row {activeSeat.rowLabel} · Seat {activeSeat.number}</h2>
-        <p className="mt-1 text-xs text-muted">{seatCategoryMeta[activeSeat.category].label} · fixed 58° camera lens</p>
+    <aside className="hidden h-dvh overflow-y-auto border-l border-white/[0.08] bg-[#0c0e0f] p-5 lg:flex lg:flex-col">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-faint">Current viewpoint</p>
+          <h2 className="mt-2 text-2xl font-medium tracking-[-0.04em]">Row {activeSeat.rowLabel}, Seat {activeSeat.number}</h2>
+          <p className="mt-1 text-xs text-muted">{seatCategoryMeta[activeSeat.category].label} · fixed 58° camera lens</p>
+        </div>
+        <div className="mt-1 flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-black/30 p-1">
+          <button type="button" onClick={onPrevious} aria-label="Previous seat" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 hover:bg-white/10">
+            <ChevronLeft className="size-4" />
+          </button>
+          <button type="button" onClick={onNext} aria-label="Next seat" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 hover:bg-white/10">
+            <ChevronRight className="size-4" />
+          </button>
+        </div>
       </div>
       {props.compareMode ? (
-        <CompareSeatPanel
-          metricsA={props.primaryMetrics}
-          metricsB={props.compareMetrics}
+        <CompareSwitch
+          primaryMetrics={props.primaryMetrics}
+          compareMetrics={props.compareMetrics}
           activeSlot={props.activeSlot}
           onSlotChange={props.onSlotChange}
           onChooseSeat={props.onMap}
-          onCancel={props.onCancelCompare}
-          onClearB={props.onReplaceCompare}
         />
-      ) : (
-        <PovMetricsSheet metrics={metrics} geometryStatus={auditorium.geometryStatus} />
-      )}
+      ) : null}
+      <HudMetricsStrip metrics={metrics} auditorium={auditorium} />
       <PovToolbar
         compareMode={props.compareMode}
         onRotate={props.onRotate}
         onCompare={props.compareMode ? props.onCancelCompare : props.onCompare}
         onShare={props.onShare}
       />
+      <div className="mt-4">
+        {props.compareMode ? (
+          <CompareSeatPanel
+            metricsA={props.primaryMetrics}
+            metricsB={props.compareMetrics}
+            activeSlot={props.activeSlot}
+            onSlotChange={props.onSlotChange}
+            onChooseSeat={props.onMap}
+            onCancel={props.onCancelCompare}
+            onClearB={props.onReplaceCompare}
+          />
+        ) : (
+          <PovMetricsSheet metrics={metrics} geometryStatus={auditorium.geometryStatus} />
+        )}
+      </div>
       <PreviewActions {...props} />
-      <p className="mt-auto pt-6 text-[10px] leading-5 text-faint">
-        {auditorium.sourceNotes} Appearance is a neutral renderer assumption.
-      </p>
+      <div className="mt-auto pt-6">
+        <VenueFooter theatre={theatre} className="text-left" />
+        <p className="mt-2 text-[10px] leading-5 text-faint">
+          {auditorium.sourceNotes} Appearance is a neutral renderer assumption.
+        </p>
+      </div>
     </aside>
   );
 }
 
 function PreviewActions({ onMap, onReset }: MetricsProps) {
   return (
-    <div className="mt-3 grid grid-cols-2 gap-2">
-      <button type="button" onClick={onMap} className="flex h-11 items-center justify-center gap-2 rounded-xl border border-line text-xs text-muted hover:text-ink">
+    <div className="mt-3 grid grid-cols-2 gap-2 px-1">
+      <button type="button" onClick={onMap} className="flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 text-xs text-muted hover:text-ink">
         <Map className="size-3.5" /> Change seat
       </button>
-      <button type="button" onClick={onReset} className="flex h-11 items-center justify-center gap-2 rounded-xl border border-line text-xs text-muted hover:text-ink">
+      <button type="button" onClick={onReset} className="flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 text-xs text-muted hover:text-ink">
         <LocateFixed className="size-3.5" /> Reset view
       </button>
     </div>
@@ -892,16 +1098,26 @@ function PreviewActions({ onMap, onReset }: MetricsProps) {
 
 function PovToolbar({ compareMode, onRotate, onCompare, onShare }: { compareMode: boolean; onRotate: () => void; onCompare: () => void; onShare: () => void }) {
   return (
-    <div className="mx-3 mt-2.5 grid grid-cols-3 gap-1.5">
-      <ToolbarButton icon={<Rotate3D className="size-3.5" />} label="Rotate Camera" onClick={onRotate} />
-      <ToolbarButton icon={<Columns2 className="size-3.5" />} label={compareMode ? "Exit Compare" : "A/B Compare"} onClick={onCompare} />
-      <ToolbarButton icon={<Share2 className="size-3.5" />} label="Share View" onClick={onShare} />
+    <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+      <ToolbarButton icon={<Rotate3D className="size-4" />} label="Rotate Camera" onClick={onRotate} />
+      <ToolbarButton icon={<Shuffle className="size-4" />} label={compareMode ? "Exit Compare" : "A/B Compare"} onClick={onCompare} />
+      <ToolbarButton icon={<Link2 className="size-4" />} label="Share View" onClick={onShare} />
     </div>
   );
 }
 
 function ToolbarButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="flex min-h-11 items-center justify-center gap-1.5 rounded-[12px] border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.018))] px-2 text-[9px] text-muted transition-colors hover:border-white/15 hover:text-ink active:bg-white/[0.07]">{icon}<span>{label}</span></button>;
+  return (
+    <motion.button
+      type="button"
+      whileTap={{ scale: 0.96 }}
+      onClick={onClick}
+      className="metal-surface glass flex min-h-[60px] flex-col items-center justify-center gap-1.5 rounded-[18px] px-2 text-[12px] text-ink/90 transition-colors hover:text-ink"
+    >
+      <span className="text-muted" aria-hidden="true">{icon}</span>
+      <span>{label}</span>
+    </motion.button>
+  );
 }
 
 function DetailsPanel({ auditorium, onClose }: { auditorium: Auditorium; onClose: () => void }) {

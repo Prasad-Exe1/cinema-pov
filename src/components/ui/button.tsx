@@ -14,7 +14,7 @@ const variants: Record<ButtonVariant, string> = {
   ghost: "text-muted hover:bg-white/[0.04] hover:text-ink",
   outline:
     "border border-line-strong bg-transparent text-ink hover:border-white/30 hover:bg-white/[0.035]",
-  accent: "bg-accent text-[#07110a] hover:bg-accent-strong",
+  accent: "bg-accent text-on-accent hover:bg-accent-strong",
 };
 
 const sizes: Record<ButtonSize, string> = {

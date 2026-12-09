@@ -18,15 +18,14 @@ export default function HomePage() {
 
   return (
     <>
-      <section className="relative min-h-[calc(100dvh-3.5rem)] overflow-hidden border-b border-line/70 bg-[#050607]">
+      <section className="relative min-h-[calc(100dvh-4rem)] overflow-hidden border-b border-line/70 bg-[#050607]">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_50%_0%,rgba(199,217,224,0.055),transparent_68%)]" />
-        <div className="mx-auto flex w-full max-w-[560px] flex-col px-4 pb-10 pt-12 sm:px-6 sm:pb-14 sm:pt-16">
-          <div className="mt-5 sm:mt-8">
-            <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-faint">Discover · Hyderabad</p>
-            <h1 className="mt-4 max-w-[10ch] text-[clamp(2rem,9vw,2.7rem)] font-semibold leading-[1.01] tracking-[-0.055em] text-ink">
+        <div className="mx-auto flex w-full max-w-[480px] flex-col px-5 pb-10 pt-6 sm:px-6 sm:pb-14 sm:pt-12">
+          <div className="mt-8 text-center sm:mt-10">
+            <h1 className="mx-auto max-w-[12ch] text-[clamp(2.2rem,10vw,2.9rem)] font-semibold leading-[1.08] tracking-[-0.04em] text-ink">
               Know your view before you book.
             </h1>
-            <p className="mt-4 max-w-[35rem] text-[13px] leading-[1.65] text-muted">
+            <p className="mx-auto mt-4 max-w-[22rem] text-[15px] leading-[1.5] text-muted">
               Explore cinema auditoriums in Hyderabad in 3D and preview your perspective.
             </p>
           </div>

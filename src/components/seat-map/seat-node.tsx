@@ -44,7 +44,9 @@ export function SeatNode({
       title={`${seat.rowLabel}${seat.number} · ${category.label}`}
       onClick={() => onSelect(seat)}
     >
-      {seat.number}
+      <span className="seat-dot" aria-hidden="true">
+        {state === "primary" ? seat.id : null}
+      </span>
     </button>
   );
 }

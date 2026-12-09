@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { expandSheet, waitForMap } from "./qa-helpers.mjs";
 
 const label = process.argv[2] ?? "baseline";
 const baseUrl = process.env.CINEMA_POV_BASE_URL ?? "http://127.0.0.1:3100";
@@ -61,7 +62,7 @@ function observePage(page, name) {
 
 async function openMap(page) {
   await page.goto(`${baseUrl}${auditoriumPath}`, { waitUntil: "networkidle" });
-  await page.getByRole("heading", { name: "Seat map" }).waitFor();
+  await waitForMap(page);
 }
 
 async function openSeat(page, seat) {
@@ -161,6 +162,7 @@ await recordTransition("mobile-map-to-pov", async (page) => {
 
 await recordTransition("mobile-pov-to-another-seat", async (page) => {
   await openSeat(page, "G10");
+  await expandSheet(page);
   await page.waitForTimeout(350);
   await beginFrameMeasurement(page, 1000);
   await page.getByRole("button", { name: "Next seat" }).click();
