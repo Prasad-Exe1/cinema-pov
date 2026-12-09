@@ -346,6 +346,65 @@ Geist Sans is the body face and Geist Mono supports numeric/eyebrow text (`src/a
 
 Spacing follows Tailwind's 4px base scale, but raw values such as 22px corners, 10rem sheet height, and many exact opacity/colour literals appear in component markup. Borders are thin gray/white-alpha; shadows/glows are primarily preview overlays. Cards use 16–24px radii. Icons are Lucide outlines.
 
+### Cinematic POV layer and quality tiers (feat/cinematic-pov, 2026-12-09)
+
+The POV aims for the reference's third phone: a projector beam through haze, a bright screen, dark audience silhouettes and deep blacks. It stays within the existing rendering constraints: `frameloop="demand"`, no shadows, no postprocessing library, about 21–26 draw calls. Everything animated runs on one shared ~10 FPS scene clock (`useSceneClockSource` in `src/components/preview/cinematic-effects.tsx`). The clock updates a shared `uTime` uniform and the procedural projection texture, then calls `invalidate()`. It stops under the existing pause conditions (inactive preview, `prefers-reduced-motion`, `hardwareConcurrency <= 4`, Save-Data); in that case one static frame is rendered.
+
+**Tiers** (`src/lib/quality.ts`, hook `useQualityTier`):
+- The heuristic uses Save-Data → low; ≤2 cores or ≤2 GB → low; reduced motion, ≤4 cores or ≤4 GB → medium; otherwise high.
+- On the first POV mount, a one-time 30-frame FPS probe (`QualityProbe` in `pov-scene.tsx`) lowers the tier: one step if the average frame is over 34 ms, straight to low if over 66 ms.
+- The result is persisted in sessionStorage (`cinema-pov-quality`, wrapped in try/catch).
+- Dev builds also accept `?quality=low|medium|high`.
+
+| Feature | High | Medium | Low |
+|---|---|---|---|
+| Canvas DPR | 1–1.5 | 1–1.25 | 1 |
+| Projector beam (rear-wall housing + additive frustum ShaderMaterial; bright at the lens, fading to the screen, soft edges) | ±3 % flicker | ±3 % flicker | static |
+| Dust motes (`THREE.Points`, drift + twinkle in the vertex shader) | 400 | 200 | off |
+| Audience silhouettes (instanced head sphere + capsule shoulders, `#07090a`) | all rows | all rows | the 3 rows ahead only |
+| Screen glow (additive rounded-rect halo behind the screen) + cool front-row spill from the existing screen point light | on | on | on |
+| Velvet seats (`#620c13` standard, `#6a0d15` premium, `#4f0a10` recliner) | MeshPhysicalMaterial sheen | standard material | standard material |
+| Vignette (CSS radial gradient) | on | on | on |
+| Film grain (128px noise PNG generated once, `steps(8)`, opacity .05; hidden for reduced motion) | on | on | off |
+| Haze video (`HAZE_VIDEO_ENABLED` in `src/lib/media-config.ts`) | if the file exists | if the file exists | off |
+
+**Audience rules** (`src/lib/audience.ts`, unit-tested):
+- Deterministic: a seat is occupied when the FNV-1a hash of `auditoriumId:seatId` is below 0.35.
+- Only available, non-wheelchair seats are filled.
+- The selected seat, its two row neighbours and the nearest seat directly in front always stay empty.
+- Each silhouette gets a hashed scale of ±6 % and a yaw of ±8°.
+
+**Grade:**
+- `toneMappingExposure` 0.98, fog `#030506` from 20 m to 62 m.
+- Ambient light 0.16 and hemisphere light 0.26.
+- The warm house light is dimmed to 16.
+- The screen point light is lowered to about 22 % of the screen height and moved 3.2 m out, so it rims the front rows and the silhouettes.
+- No new lights were added.
+
+**Overlays** (`src/components/preview/cinematic-overlays.tsx`):
+- These are CSS layers over the canvas container.
+- The haze video uses `muted loop playsInline`, `mix-blend-mode: screen` and opacity .35. It picks `/media/overlays/haze-916.mp4` in portrait and `haze-169.mp4` in landscape, falling back to the other if only one exists.
+- `getOverlayMedia()` (`src/lib/media-manifest.ts`, server-only, `node:fs`) checks at build time that the files exist. A missing file is therefore never requested: no element, no 404, no console error.
+
+**Draw-call reductions:**
+- The tiered floor went from 2 meshes per row to 2 instanced meshes.
+- The 12 acoustic panels became 1 instanced mesh.
+
+**Measured** with `npm run qa -- visual-qa/cinematic-tiers.mjs`: AMB Screen 1, 390×844 at DPR 1, headless Chromium with SwiftShader. Raw data is in `visual-qa/cinematic/results.json`; screenshots are `visual-qa/cinematic/{tier}-{seat}.png`. "Render" is `gl.render` plus a 1-pixel `readPixels` sync, averaged over 120 frames.
+
+| Tier | Draw calls (G10 / A4) | Triangles (G10) | Render ms avg (G10 / A4) |
+|---|---|---|---|
+| High | 26 / 24 | ~607k | 741 / 675 |
+| Medium | 26 / 24 | ~607k | 744 / 674 |
+| Low | 25 / 21 | ~572k | 685 / 624 |
+| High, sheen off | 26 | ~607k | 729 |
+
+**Reading these numbers:**
+- SwiftShader is a CPU rasteriser, so absolute frame times are meaningless for real GPUs. Only the relative differences are informative.
+- Sheen costs about 2 %, within noise, so it stays on for high.
+- Real-device numbers are **unverified**.
+- About 560k triangles come from the pre-existing seat geometry on every tier. A seat LOD is the obvious next optimisation.
+
 ### Components and interaction patterns
 
 - Buttons: shared `Button` variants plus many bespoke circular controls. Main icon controls are typically 44px; map zoom controls are 36px.
@@ -363,7 +422,7 @@ Spacing follows Tailwind's 4px base scale, but raw values such as 22px corners, 
 - **Desktop:** two-column POV with side metrics and larger route layouts.
 - **TV:** no implementation.
 
-The intended dark/noir direction is met and now tracks the reference composition (see `visual-qa/parity/parity-all.png`). Seats are small round dots; the selected seat is an orange rounded-square badge with its label (~1.8x the dot) and an amber SVG sightline drawn from the screen-arc centre to it. Touch targets are decoupled from visuals: each enabled seat button has an invisible `::after` hit box of at least 44px; visible dots always paint above neighbouring hit boxes, and where hit boxes overlap `SeatMap` re-targets pointer clicks to the nearest seat centre (keyboard activation is untouched). Remaining deviation: the animated dune/person projection (addressed in feat/cinematic-pov).
+The intended dark/noir direction is met and now tracks the reference composition (see `visual-qa/parity/parity-all.png`). Seats are small round dots; the selected seat is an orange rounded-square badge with its label (~1.8x the dot) and an amber SVG sightline drawn from the screen-arc centre to it. Touch targets are decoupled from visuals: each enabled seat button has an invisible `::after` hit box of at least 44px; visible dots always paint above neighbouring hit boxes, and where hit boxes overlap `SeatMap` re-targets pointer clicks to the nearest seat centre (keyboard activation is untouched). The 3D atmosphere (beam, haze, silhouettes, grade) is described in the cinematic layer subsection above.
 
 **Copy and HUD (2026-12-09).** Map sheet: drag-handle pill, "Row K, Seat 12", "18.5 m from the screen", full-width silver "Experience POV" + camera icon, "Swap seats to compare". POV (collapsed sheet = reference HUD): circular glass back button, centred "{seat} Perspective", glass strip with Distance ("18.5m"), Vertical Angle (signed pitch, "+12°") and Position ("Center" when the off-centre angle is ≤ 3°, otherwise "Left 7°"/"Right 7°", side from `seat.xM` vs `seatMap.centerlineM`; helpers in `src/lib/hud-metrics.ts`), three glass buttons (Rotate Camera = recentre + focus canvas + drag hint, A/B Compare, Share View) and a "{short name} · Hyderabad" footer. Swipe-up still expands to the full metrics, score, seat stepper, geometry details and compare panel. Desktop (lg+) keeps `DesktopPreviewPanel` with the same title, strip, toolbar, colours and a seat stepper.
 
