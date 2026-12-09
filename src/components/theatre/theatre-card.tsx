@@ -2,10 +2,13 @@ import Link from "next/link";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import { ScreenHallDiagram } from "./screen-hall-diagram";
 import { pluralize } from "@/lib/utils";
+import { GeometryPill } from "./geometry-confidence-badge";
+import type { GeometryStatus } from "@/types/cinema";
 
 export function TheatreCard({
   theatre,
   auditoriumCount,
+  geometryStatus,
   className,
 }: {
   theatre: {
@@ -16,6 +19,7 @@ export function TheatreCard({
     description: string;
   };
   auditoriumCount: number;
+  geometryStatus?: GeometryStatus;
   className?: string;
 }) {
   return (
@@ -49,7 +53,8 @@ export function TheatreCard({
             <ArrowUpRight className="size-3.5" />
           </span>
         </div>
-        <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted">
+        {geometryStatus ? <GeometryPill status={geometryStatus} className="mt-2.5 self-start" /> : null}
+        <p className="mt-2.5 line-clamp-2 text-sm leading-6 text-muted">
           {theatre.description}
         </p>
         <div className="mt-auto flex items-center justify-between border-t border-line/70 pt-4 text-[10px] text-faint">

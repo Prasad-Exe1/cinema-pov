@@ -170,7 +170,7 @@ function SlotButton({
         <span
           className={cn(
             "inline-flex size-5 items-center justify-center rounded-full font-mono text-[9px]",
-            active ? "bg-accent text-[#07110a]" : "bg-line text-muted",
+            active ? "bg-accent text-on-accent" : "bg-line text-muted",
           )}
         >
           {label}

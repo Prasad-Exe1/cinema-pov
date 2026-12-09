@@ -518,7 +518,7 @@ function SelectedSeatMarker({ auditorium, seat }: { auditorium: Auditorium; seat
   return (
     <mesh position={[seat.xM, y, getRowDistanceM(auditorium, seat.rowIndex)]} rotation-x={-Math.PI / 2}>
       <ringGeometry args={[0.2, 0.24, 24]} />
-      <meshBasicMaterial color="#74dfa0" transparent opacity={0.82} side={THREE.DoubleSide} />
+      <meshBasicMaterial color="#f06f2c" transparent opacity={0.82} side={THREE.DoubleSide} />
     </mesh>
   );
 }
