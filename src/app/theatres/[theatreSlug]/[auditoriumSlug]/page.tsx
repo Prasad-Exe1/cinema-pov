@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AuditoriumExperience } from "@/components/auditorium/auditorium-experience";
 import { getAuditoriumBySlugs, getAuditoriums } from "@/lib/data";
 import { getTheatreForAuditorium } from "@/lib/data";
+import { getOverlayMedia } from "@/lib/media-manifest";
 
 export function generateStaticParams() {
   return getAuditoriums().flatMap((auditorium) => {
@@ -51,6 +52,7 @@ export default async function AuditoriumPage({
     <AuditoriumExperience
       theatre={result.theatre}
       auditorium={result.auditorium}
+      media={getOverlayMedia()}
     />
   );
 }

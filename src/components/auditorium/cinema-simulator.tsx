@@ -44,6 +44,7 @@ import { buildSeatViewUrl, readSeatIdFromLocation } from "@/lib/seat-url";
 import { cn } from "@/lib/utils";
 import { useSeatSelection } from "@/store/seat-selection";
 import { getActiveSeatId } from "@/store/seat-selection";
+import type { OverlayMedia } from "@/lib/media-config";
 import type { Auditorium, Seat, Theatre } from "@/types/cinema";
 
 const uiTransition = { duration: 0.32, ease: [0.22, 1, 0.36, 1] } as const;
@@ -51,9 +52,11 @@ const uiTransition = { duration: 0.32, ease: [0.22, 1, 0.36, 1] } as const;
 export function CinemaSimulator({
   theatre,
   auditorium,
+  media = {},
 }: {
   theatre: Theatre;
   auditorium: Auditorium;
+  media?: OverlayMedia;
 }) {
   const reduceMotion = useReducedMotion();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -390,6 +393,7 @@ export function CinemaSimulator({
               auditorium={auditorium}
               seat={renderSeat}
               active={previewVisible}
+              media={media}
               motionMode={
                 state.phase === "exiting"
                   ? "exit"
