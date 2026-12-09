@@ -13,9 +13,22 @@
   --color-ink: #f4f4f2;
   --color-muted: #b5b7b7;
   --color-faint: #858a8b;
-  --color-accent: #74dfa0;
-  --color-accent-strong: #5cc98a;
-  --color-warm: #f2a04a;
+  /* Sampled from "CinemaPOV Ref.jpg" via scripts/sample-reference-colors.py */
+  --color-accent: #f06f2c;
+  --color-accent-strong: #d95c1c;
+  --color-on-accent: #1c0d04;
+  --color-warm: #ce8c54;
+  --color-warm-bg: #402913;
+  --color-sightline: #df9a62;
+  --color-seat-selected: #f06f2c;
+  --color-seat-available: #3c4b4d;
+  --color-seat-premium: #485759;
+  --color-seat-recliner: #433327;
+  --color-seat-accessible: #817e9a;
+  --color-cta-highlight: #5f6064;
+  --color-cta-top: #4d4e52;
+  --color-cta-mid: #3e3e43;
+  --color-cta-rim: #4a4b4d;
   --color-danger: #d69595;
 
   --color-metal-light: #9a9ea0;
@@ -51,7 +64,7 @@
   }
 
   ::selection {
-    background: rgba(242, 160, 74, 0.24);
+    background: rgba(240, 111, 44, 0.24);
     color: var(--color-ink);
   }
 
@@ -135,16 +148,25 @@
       0 12px 30px rgba(0, 0, 0, 0.24);
   }
 
+  /* Silver CTA pill. Gradient stops are sampled from the reference
+     "Experience POV" button: bright rim, graphite body, lit lower edge. */
   .metal-action {
-    border: 1px solid rgba(255, 255, 255, 0.24);
-    color: #101213;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: var(--color-ink);
     background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.28) 5%, transparent 6%),
-      linear-gradient(135deg, #b8bbbc 0%, #85898b 48%, #aaadae 100%);
+      radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.16), transparent 58%),
+      linear-gradient(
+        180deg,
+        var(--color-cta-highlight) 0%,
+        var(--color-cta-top) 18%,
+        var(--color-cta-mid) 58%,
+        var(--color-cta-rim) 100%
+      );
     box-shadow:
-      inset 0 1px rgba(255, 255, 255, 0.48),
-      inset 0 -1px rgba(0, 0, 0, 0.2),
-      0 10px 24px rgba(0, 0, 0, 0.3);
+      inset 0 1px rgba(255, 255, 255, 0.34),
+      inset 0 -1px rgba(255, 255, 255, 0.1),
+      inset 0 -10px 18px rgba(0, 0, 0, 0.18),
+      0 14px 30px rgba(0, 0, 0, 0.45);
     transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
   }
 
@@ -155,6 +177,60 @@
   .metal-action:active {
     transform: translateY(1px) scale(0.99);
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.3), 0 5px 14px rgba(0, 0, 0, 0.3);
+  }
+
+  .metal-action:disabled,
+  .metal-action[aria-disabled="true"] {
+    cursor: not-allowed;
+    color: rgba(244, 244, 242, 0.38);
+    filter: saturate(0.6) brightness(0.8);
+    transform: none;
+  }
+
+  /* Glass modifier. Compose with .metal-surface (cards, strips, buttons) or
+     .app-icon-button (round controls): it swaps the opaque graphite fill for a
+     translucent, blurred one while keeping the metal border and highlight. */
+  .glass {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+    -webkit-backdrop-filter: blur(20px) saturate(1.2);
+    backdrop-filter: blur(20px) saturate(1.2);
+    box-shadow:
+      inset 0 1px rgba(255, 255, 255, 0.12),
+      inset 0 -1px rgba(0, 0, 0, 0.24),
+      0 18px 44px rgba(0, 0, 0, 0.5);
+  }
+
+  .glass:is(button, a):hover {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.035));
+  }
+
+  /* Amber "Estimated Geometry" pill (sampled). */
+  .geometry-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    border: 1px solid rgba(206, 140, 84, 0.18);
+    background: color-mix(in srgb, var(--color-warm-bg) 82%, transparent);
+    padding: 0.3rem 0.7rem 0.3rem 0.5rem;
+    color: var(--color-warm);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.005em;
+  }
+
+  .geometry-pill[data-tone="neutral"] {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--color-muted);
+  }
+
+  .geometry-pill[data-tone="verified"] {
+    border-color: rgba(244, 244, 242, 0.18);
+    background: rgba(244, 244, 242, 0.08);
+    color: var(--color-ink);
   }
 
   .text-pretty {
@@ -247,34 +323,40 @@
 
   .seat-map {
     --seat-zoom: 1;
-    --seat-size: calc(1.5rem * var(--seat-zoom));
-    --seat-gap: calc(0.28rem * var(--seat-zoom));
+    --seat-size: calc(1.05rem * var(--seat-zoom));
+    --seat-gap: calc(0.5rem * var(--seat-zoom));
+    --seat-hit: 44px;
   }
 
   @media (min-width: 768px) {
     .seat-map {
-      --seat-size: calc(1.8rem * var(--seat-zoom));
-      --seat-gap: calc(0.32rem * var(--seat-zoom));
+      --seat-size: calc(1.25rem * var(--seat-zoom));
+      --seat-gap: calc(0.58rem * var(--seat-zoom));
     }
   }
 
-  /* Rounded-square seat tiles: filled = available, hollow = excluded,
-     tinted red = recliner, mint = selected. */
+  /* Seats are small round dots (sampled palette). The button box is the dot;
+     ::after is an invisible >=44px hit box and ::before carries the press
+     ripple or, for the selected seat, the orange label badge. Overlapping hit
+     boxes are resolved to the nearest seat by SeatMap. */
   .seat {
     position: relative;
+    isolation: isolate;
     display: inline-grid;
     width: var(--seat-size);
-    height: calc(var(--seat-size) * 0.86);
+    height: var(--seat-size);
     flex: 0 0 auto;
     place-items: center;
     border: 1px solid transparent;
-    border-radius: calc(var(--seat-size) * 0.3);
-    background: #3a3e40;
+    border-radius: 9999px;
+    background: var(--color-seat-available);
     color: transparent;
     font-family: var(--font-sans), ui-sans-serif, system-ui;
-    font-size: calc(var(--seat-size) * 0.36);
-    font-weight: 600;
+    font-size: max(calc(var(--seat-size) * 0.62), 0.625rem);
+    font-weight: 650;
+    letter-spacing: -0.02em;
     line-height: 1;
+    white-space: nowrap;
     -webkit-tap-highlight-color: transparent;
     transition:
       background-color 220ms ease,
@@ -284,16 +366,32 @@
       box-shadow 220ms ease;
   }
 
-  /* Touch ripple: a soft grey disc that blooms from the tile while pressed. */
+  .seat::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(var(--seat-hit), 100%);
+    height: max(var(--seat-hit), 100%);
+    transform: translate(-50%, -50%);
+    border-radius: 0;
+  }
+
+  .seat:disabled::after {
+    display: none;
+  }
+
   .seat::before {
     content: "";
     position: absolute;
-    inset: 50% auto auto 50%;
-    width: calc(var(--seat-size) * 1.9);
-    height: calc(var(--seat-size) * 1.9);
+    left: 50%;
+    top: 50%;
+    z-index: -1;
+    width: calc(var(--seat-size) * 2.2);
+    height: calc(var(--seat-size) * 2.2);
     transform: translate(-50%, -50%) scale(0);
     border-radius: 999px;
-    background: rgba(160, 166, 168, 0.42);
+    background: rgba(160, 166, 168, 0.32);
     pointer-events: none;
     opacity: 0;
     transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease;
@@ -308,59 +406,97 @@
   @media (hover: hover) {
     .seat:hover:not(:disabled) {
       z-index: 2;
-      background: #4b5052;
+      background: color-mix(in srgb, var(--color-seat-available) 72%, white);
     }
   }
 
-  .seat[data-category="premium"] { background: #44494b; }
-  .seat[data-category="recliner"] { background: #5b2a31; }
-  .seat[data-category="wheelchair"] {
-    background: transparent;
-    border: 1px dashed #6c7274;
-  }
+  .seat[data-category="premium"] { background: var(--color-seat-premium); }
+  .seat[data-category="recliner"] { background: var(--color-seat-recliner); }
+  .seat[data-category="wheelchair"] { background: var(--color-seat-accessible); }
 
   @media (hover: hover) {
-    .seat[data-category="recliner"]:hover:not(:disabled) { background: #73343d; }
+    .seat[data-category="recliner"]:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--color-seat-recliner) 70%, #f0a070);
+    }
+    .seat[data-category="wheelchair"]:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--color-seat-accessible) 75%, white);
+    }
   }
 
+  .seat-label {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Selected seat: rounded-square orange badge with the seat label, ~1.8x the
+     dot, soft glow and the seat-pop entrance. */
   .seat[data-seat-state="primary"] {
     z-index: 3;
-    border-color: transparent;
-    background: var(--color-accent);
-    color: #0c2316;
-    box-shadow: 0 0 0 3px rgba(116, 223, 160, 0.14), 0 0 18px rgba(116, 223, 160, 0.45);
+    background: transparent;
+    color: #fff;
+  }
+
+  .seat[data-seat-state="primary"]::before {
+    width: max(calc(var(--seat-size) * 1.8 + 0.6em), 2.35em);
+    height: max(calc(var(--seat-size) * 1.8), 1.7em);
+    border: 1px solid rgba(255, 200, 160, 0.45);
+    border-radius: max(calc(var(--seat-size) * 0.42), 0.42em);
+    background: linear-gradient(180deg, #f6874a 0%, var(--color-seat-selected) 55%, #df5f1f 100%);
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    box-shadow:
+      inset 0 1px rgba(255, 255, 255, 0.35),
+      0 0 0 3px rgba(240, 111, 44, 0.16),
+      0 0 18px rgba(240, 111, 44, 0.55),
+      0 0 38px rgba(240, 111, 44, 0.28);
     animation: seat-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
 
   .seat[data-seat-state="secondary"] {
     z-index: 3;
-    border: 1.5px solid var(--color-accent);
-    background: rgba(116, 223, 160, 0.14);
-    color: var(--color-accent);
-    animation: seat-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    border: 1.5px solid var(--color-seat-selected);
+    background: rgba(240, 111, 44, 0.16);
+    box-shadow: 0 0 12px rgba(240, 111, 44, 0.35);
+    transform: scale(1.35);
   }
 
   .seat[data-seat-state="unavailable"] {
     cursor: not-allowed;
-    border: 1px solid #34383a;
+    border: 1px solid #34393a;
     background: transparent;
+    opacity: 0.7;
   }
 
   .seat[data-category="recliner"][data-seat-state="unavailable"] {
-    border-color: #4a272c;
+    border-color: #4a3a2e;
   }
 
   @keyframes seat-pop {
-    0% { transform: scale(0.72); }
-    60% { transform: scale(1.18); }
-    100% { transform: scale(1); }
+    0% { transform: translate(-50%, -50%) scale(0.72); }
+    60% { transform: translate(-50%, -50%) scale(1.18); }
+    100% { transform: translate(-50%, -50%) scale(1); }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .seat,
     .seat::before { transition: none; }
-    .seat[data-seat-state="primary"],
-    .seat[data-seat-state="secondary"] { animation: none; }
+    .seat[data-seat-state="primary"]::before { animation: none; }
+  }
+
+  /* Amber sightline from the screen arc to the selected seat. */
+  .sightline-draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    animation: sightline-draw 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes sightline-draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sightline-draw { animation: none; }
   }
 
   .seat-aisle {
