@@ -1,6 +1,8 @@
 # Cinema POV — Project Master Context
 
-> Authoritative repository handoff, audited 2026-11-11. This document describes the current working tree, not merely commit `ff463a58eed2632433e8e6a3855f780b6292367b`. All paths are repository-relative. The repository is the source of truth where older reports disagree with this document.
+> Authoritative repository handoff, audited 2026-11-11. **Update 2026-12-09 (feat/ui-parity):** UI brought back to the "CinemaPOV Ref.jpg" design target; sections 2, 7, 9, 11 and issues CP-002/CP-003/CP-004 updated. Git history now exists (see section 16).
+>
+> Audited 2026-11-11. This document describes the current working tree, not merely commit `ff463a58eed2632433e8e6a3855f780b6292367b`. All paths are repository-relative. The repository is the source of truth where older reports disagree with this document.
 
 ## 1. Executive Project Summary
 
@@ -24,8 +26,8 @@ The single most important next priority is to establish a provenance-first, vers
 | Initial Hyderabad focus | COMPLETE | Four Hyderabad theatre records in `src/data/seed.ts:8-61` | Coverage is illustrative, not comprehensive |
 | Preview screen appearance before external booking | COMPLETE | Seat map → WebGL POV route | Verified venue geometry and calibrated display assumptions |
 | No booking, price, or live availability | COMPLETE | No API/backend; availability field is marked demo-only at `src/types/cinema.ts:29-30` | Keep copy explicit as integrations expand |
-| Mobile-first premium dark/noir interface | COMPLETE | Global dark tokens and responsive layouts in `src/app/globals.css`; 390px QA artifacts | Formal design tokens for all hardcoded component colours |
-| Minimalist/monochrome/neutral | PARTIAL | Neutral shell and seat materials; restrained palette | Animated desert projection and warm glow are decorative; many raw colour literals remain |
+| Mobile-first premium dark/noir interface | COMPLETE | Matches "CinemaPOV Ref.jpg" (2026-12-09): graphite + glass surfaces, sampled colour tokens in `src/app/globals.css`, side-by-side parity captures in `visual-qa/parity/` | Formal tokens for the remaining hardcoded component colours |
+| Minimalist/monochrome/neutral | PARTIAL | Neutral graphite shell; the only accents are the sampled selection orange and the amber geometry pill/sightline | Animated desert projection is decorative (replaced by the cinematic scene in feat/cinematic-pov); some raw colour literals remain |
 | Dynamic 2D-to-3D continuity | COMPLETE with caveat | Shared Framer `layoutId`, map transforms, dynamic screen bridge, camera entry in `cinema-simulator.tsx:286-405` | Automated temporal regression test; exit uses a UI bridge while camera is settled rather than a reverse camera flight |
 | Dynamic seat-dependent camera | COMPLETE | `getCameraPose` derives position from seat/row; tests at `src/lib/geometry.test.ts:64-69` | Real per-seat height/depth/yaw data |
 | Neutral generic 3D room | COMPLETE | Procedural room, tiering, seats, screen, lighting in `pov-scene.tsx:272-544` | Material calibration and less decorative projection content |
@@ -321,17 +323,24 @@ No auth routes, sessions, accounts, booking APIs, payments, prices, showtimes, o
 
 ### Tokens and visual language
 
-`src/app/globals.css:7-26` defines:
+`src/app/globals.css` (`@theme inline`) defines the graphite base plus colours sampled from "CinemaPOV Ref.jpg" by `scripts/sample-reference-colors.py` (results in `scripts/reference-colors.json`):
 
 | Token | Value | Token | Value |
 |---|---:|---|---:|
-| background | `#080909` | surface | `#0e1010` |
-| raised | `#151817` | elevated | `#1b1f1d` |
-| line | `#242827` | line-strong | `#363b38` |
-| ink | `#f2f1ec` | muted | `#9aa09b` |
-| faint | `#6e746f` | accent | `#f2f2ef` |
-| accent-strong | `#d7d7d2` | warm | `#cbbf9d` |
-| danger | `#d69595` | radii | 6, 8, 12, 16, 20, 24px |
+| background | `#090b0c` | surface | `#16191a` |
+| raised | `#222526` | elevated | `#2d3031` |
+| line | `#25292a` | line-strong | `#343839` |
+| ink | `#f4f4f2` | muted | `#b5b7b7` |
+| faint | `#858a8b` | accent (selection/CTA accent) | `#f06f2c` (sampled K12 badge) |
+| seat-selected | `#f06f2c` | seat-available | `#3c4b4d` (sampled slate) |
+| seat-premium | `#485759` | seat-recliner | `#433327` (sampled warm brown) |
+| seat-accessible | `#817e9a` (sampled lavender, row G) | warm (amber pill text) | `#ce8c54` |
+| warm-bg (amber pill fill) | `#402913` | sightline | `#df9a62` |
+| cta-highlight / top / mid / rim | `#5f6064` / `#4d4e52` / `#3e3e43` / `#4a4b4d` | danger | `#d69595` |
+
+The mint `#74dfa0` accent introduced on 2026-11-12 is gone everywhere, including the 3D selected-seat marker (now orange).
+
+Shared surfaces: `.metal-surface` (opaque graphite card), `.metal-action` (silver CTA pill using the sampled gradient, light text), and the `.glass` modifier that composes with either `.metal-surface` or `.app-icon-button`: `backdrop-filter: blur(20px) saturate(1.2)`, `rgba(255,255,255,.07 → .02)` fill, 1px inner top highlight, deep soft shadow. `.geometry-pill` renders the amber "Estimated Geometry" pill (neutral for concept, bright for verified) via `GeometryPill`.
 
 Geist Sans is the body face and Geist Mono supports numeric/eyebrow text (`src/app/layout.tsx:6-16`). Typography is utility-driven rather than a centralized scale: body generally 12–16px, labels 8–11px, route headings responsive from roughly 32px to 72px, weights 400–700. The page container maxes at 80rem with padding 1rem, 1.5rem at 640px, and 2rem at 1024px (`globals.css:73-92`). Tailwind's 640/768/1024/1280 breakpoints are used; no TV breakpoint exists.
 
@@ -354,7 +363,9 @@ Spacing follows Tailwind's 4px base scale, but raw values such as 22px corners, 
 - **Desktop:** two-column POV with side metrics and larger route layouts.
 - **TV:** no implementation.
 
-The intended dark/noir direction is substantially met. Deviations are the animated dune/person projection, warm screen halo, and hardcoded decorative hero values. The smallest seats are an accessibility problem: base seat width is 1.52rem and fit can scale to 58%, far below a 44px touch target (`globals.css:211-217`, `seat-map.tsx:45-50`). Keyboard users still receive native focusability and labels.
+The intended dark/noir direction is met and now tracks the reference composition (see `visual-qa/parity/parity-all.png`). Seats are small round dots; the selected seat is an orange rounded-square badge with its label (~1.8x the dot) and an amber SVG sightline drawn from the screen-arc centre to it. Touch targets are decoupled from visuals: each enabled seat button has an invisible `::after` hit box of at least 44px; visible dots always paint above neighbouring hit boxes, and where hit boxes overlap `SeatMap` re-targets pointer clicks to the nearest seat centre (keyboard activation is untouched). Remaining deviation: the animated dune/person projection (addressed in feat/cinematic-pov).
+
+**Copy and HUD (2026-12-09).** Map sheet: drag-handle pill, "Row K, Seat 12", "18.5 m from the screen", full-width silver "Experience POV" + camera icon, "Swap seats to compare". POV (collapsed sheet = reference HUD): circular glass back button, centred "{seat} Perspective", glass strip with Distance ("18.5m"), Vertical Angle (signed pitch, "+12°") and Position ("Center" when the off-centre angle is ≤ 3°, otherwise "Left 7°"/"Right 7°", side from `seat.xM` vs `seatMap.centerlineM`; helpers in `src/lib/hud-metrics.ts`), three glass buttons (Rotate Camera = recentre + focus canvas + drag hint, A/B Compare, Share View) and a "{short name} · Hyderabad" footer. Swipe-up still expands to the full metrics, score, seat stepper, geometry details and compare panel. Desktop (lg+) keeps `DesktopPreviewPanel` with the same title, strip, toolbar, colours and a seat stepper.
 
 ## 8. 2D Seat-Map Engine
 
@@ -440,6 +451,7 @@ All current seed screens are flat, so curved support is tested synthetically but
 - `CinemaSeats`: reusable `RoundedBoxGeometry` parts rendered as instanced meshes; category-specific scales/colours and wheelchair rings; geometry is disposed on cleanup.
 - `ProjectionScreen`: procedural 960px canvas texture with dunes, sun and figure animation; texture/geometry disposed.
 - Lighting: ambient, hemisphere and point lights; no shadows.
+- Selected-seat marker: orange `#f06f2c`, matching the 2D badge (was mint until 2026-12-09). Geometry formulas and the camera-pose invariant were not changed by the UI parity work.
 
 The aisle inference can create misleading longitudinal aisles for tapered rows because it unions `x` coordinates from rows of different widths, then interprets global gaps above `1.45 * pitch` (`pov-scene.tsx:340-358`). The scene does not use external GLTFs/textures.
 
@@ -499,8 +511,8 @@ Fields needed for realistic work include source URL/document, source author/owne
 2. **Theatres (`/theatres`)**: user opens `/theatres/[theatreSlug]`. Invalid slug renders not-found.
 3. **Venue detail**: auditorium card/link opens the nested route. AppShell removes global chrome.
 4. **Seat map**: `CinemaSimulator` initializes the store for the auditorium and preloads the 3D chunk during idle. If `?seat=` is valid/available, it restores preview; otherwise it sanitizes the URL.
-5. **Seat selection**: native button calls `previewSeat`, pushes `?seat=ID`, transitions map → preview, and camera completes store phase.
-6. **POV**: free look, reset, details, share, metrics sheet, comparison and map-return controls are available. URL does not change for free look or sheet state.
+5. **Seat selection**: tapping a seat stages it (`selectSeat`): the orange badge and amber sightline appear and the bottom sheet shows "Row K, Seat 12 / 18.5 m from the screen". **Experience POV** calls `previewSeat`, pushes `?seat=ID`, transitions map → preview, and the camera completes the store phase. Deep links and compare-B selection still enter immediately.
+6. **POV ("{seat} Perspective")**: the collapsed HUD shows Distance / Vertical Angle / Position plus Rotate Camera, A/B Compare and Share View; swipe up for score, metrics, seat stepper, geometry details and reset. Free look, reset, details, share, comparison and map-return controls remain. URL does not change for free look or sheet state.
 7. **Compare**: action goes back to map with A retained; B selection opens comparison. Switching A/B changes camera but not URL.
 8. **Back/Escape**: History Back or local control starts exit; the map reappears after transition and seat focus is restored. Browser Back from a deep link also returns to the route's map state because simulator seeds a base history entry.
 
@@ -539,7 +551,7 @@ Saved `visual-qa/final/results/capture-results.json` reports very poor/incomplet
 
 ### Gaps/risks
 
-- Auto-fitted seat buttons can be much smaller than 44×44 CSS px, particularly on mobile.
+- ~~Auto-fitted seat buttons can be much smaller than 44×44 CSS px~~ — fixed 2026-12-09 with ≥44px hit boxes and nearest-seat resolution.
 - Dense seat grids require many Tab presses; no roving tabindex or row/seat keyboard navigation.
 - Free-look has no spoken orientation state and canvas content cannot be understood by a screen reader; metrics are the alternative, not a complete scene description.
 - Details overlay is visually modal but lacks `role="dialog"`, focus trap, Escape-specific close and focus return.
@@ -594,6 +606,8 @@ The saved `visual-qa/final/results/interaction-results.json` has four failed che
 
 ## 16. Git History and Implementation Timeline
 
+**Update 2026-12-09:** the local copy had no `.git` directory, so the repository was re-initialised: `main` starts with "chore: baseline of current Cinema POV working tree (2026-11-12 state)" and is published as `Prasad-Exe1/cinema-pov`. Work continues on stacked branches `feat/ui-parity` → `feat/cinematic-pov` → `feat/screen-content`, each with its own PR. The history below describes the 2026-11-11 audit state.
+
 - Branch: `main`.
 - HEAD/latest commit: `ff463a58eed2632433e8e6a3855f780b6292367b` — `Initial commit from Create Next App`.
 - That is the only commit. It contains the generic scaffold, not the current product.
@@ -610,9 +624,9 @@ Because no meaningful implementation commits exist, architectural motives and a 
 | ID | Severity | Problem | Evidence | Impact | Recommended fix |
 |---|---|---|---|---|---|
 | CP-001 | CRITICAL | No verified geometry or provenance | All records demo; statuses only estimated/concept in `seed.ts` | Core output may not resemble named venues | Define provenance schema and verify one auditorium end-to-end |
-| CP-002 | HIGH | Saved E2E interaction evidence is failed/misconfigured | `visual-qa/final/results/interaction-results.json` | Regressions can ship despite visual artifacts | Convert scripts to isolated Playwright tests with managed server and CI |
-| CP-003 | HIGH | Seat touch targets shrink far below 44px | CSS 1.52rem × fit down to 0.58 | Mobile selection/accessibility difficulty | Decouple hit area from visual seat or introduce semantic zoom/roving selection |
-| CP-004 | MEDIUM | `active` 3D prop is unused | `pov-scene.tsx:20-31` | Hidden scene texture interval/background work | Gate interval/invalidation or unmount/suspend scene while on map |
+| CP-002 | MEDIUM (was HIGH) | **PARTLY RESOLVED 2026-12-09.** `npm run qa` (`visual-qa/run-qa.mjs`) starts `next start` on :3100 and runs interaction, final-design, transition, capture and parity scripts against the current build; locators updated ("Experience POV", "{seat} Perspective", `section[aria-label="Seat map"]`). Results JSON is regenerated per run | Still plain scripts, not a Playwright test runner, and not wired to CI | Convert to `@playwright/test` specs with `webServer` config and run in CI |
+| CP-003 | — | **RESOLVED 2026-12-09.** Seat dots stay small but every enabled seat has a ≥44px invisible `::after` hit box; dots paint above neighbouring hit boxes and overlapping boxes resolve to the nearest seat centre (`seat-map.tsx` `resolveNearestSeat`) | — | Roving tabindex for dense maps is still open (section 13) |
+| CP-004 | — | **RESOLVED (verified 2026-12-09).** `PovScene` consumes `active`; the projection texture interval stops while the map is shown (`pov-scene.tsx` `ProjectionScreen`) | — | Broader quality gating is part of feat/cinematic-pov |
 | CP-005 | MEDIUM | About/roadmap copy contradicts current implementation | Curvature/share/camera statements vs code | Misleads users and engineers | Update docs from tested behavior |
 | CP-006 | MEDIUM | Details overlay lacks modal accessibility | `DetailsPanel` at `cinema-simulator.tsx:694-714` | Keyboard/focus context can escape | Add dialog semantics, trap, Escape and restoration |
 | CP-007 | MEDIUM | Uniform geometry cannot represent real rooms | Schema stores only row index and `xM` | Accuracy ceiling; no obstruction/sightline modeling | Add normalized per-row/per-seat coordinates and obstacles |
