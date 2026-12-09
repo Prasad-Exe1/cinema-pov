@@ -127,7 +127,7 @@ function CameraController({
     const rowZ = getRowDistanceM(auditorium, seat.rowIndex);
     const seatFocus = new THREE.Vector3(seat.xM, seat.rowIndex * auditorium.room.rowRiseM + 0.45, rowZ);
     // Overhead framing that mirrors the tilted 2D map: high above the chosen
-    // seat, a little behind it, looking down so the green chair is centred.
+    // seat, a little behind it, looking down so the selected (orange) chair is centred.
     const overheadPosition = new THREE.Vector3(
       seat.xM * 0.7,
       Math.min(bounds.heightM - 0.6, destination.y + 8.5),
@@ -444,7 +444,7 @@ function CinemaSeats({ auditorium, selectedSeatId }: { auditorium: Auditorium; s
       const depthScale = chair.category === "recliner" ? 1.18 : 1;
       upholstery.set(
         chair.id === selectedSeatId
-          ? "#5fd391"
+          ? "#e8692a"
           : chair.category === "recliner" ? "#7d1219" : chair.category === "premium" ? "#a3161f" : "#9a141c",
       );
 

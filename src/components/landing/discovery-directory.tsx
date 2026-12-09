@@ -31,15 +31,15 @@ export function DiscoveryDirectory({
 
   return (
     <div className="mt-8">
-      <label className="metal-surface glass group flex h-[52px] items-center gap-3 rounded-full px-4 transition-colors focus-within:border-white/25">
-        <Search className="size-4 shrink-0 text-metal-light" aria-hidden="true" />
+      <label className="metal-field group flex h-[52px] items-center gap-3 rounded-full px-4 transition-colors focus-within:border-white/35">
+        <Search className="size-[18px] shrink-0 text-ink/80" aria-hidden="true" />
         <span className="sr-only">Search Hyderabad theatres</span>
         <input
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search Hyderabad theatres… (e.g. Prasads)"
-          className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-muted/80"
+          className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink/70"
         />
         {query ? (
           <button type="button" onClick={() => setQuery("")} className="-mr-1 inline-flex size-8 items-center justify-center rounded-full text-faint hover:bg-white/5 hover:text-ink" aria-label="Clear theatre search">

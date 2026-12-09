@@ -187,6 +187,23 @@
     transform: none;
   }
 
+  /* Search field: the reference's lighter metallic pill (sampled #454545 body
+     with a bright top rim), sharing the CTA gradient stops. */
+  .metal-field {
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: linear-gradient(
+      180deg,
+      var(--color-cta-highlight) 0%,
+      #48484a 20%,
+      #444445 60%,
+      #4f5150 100%
+    );
+    box-shadow:
+      inset 0 1px rgba(255, 255, 255, 0.3),
+      inset 0 -1px rgba(255, 255, 255, 0.08),
+      0 10px 26px rgba(0, 0, 0, 0.4);
+  }
+
   /* Glass modifier. Compose with .metal-surface (cards, strips, buttons) or
      .app-icon-button (round controls): it swaps the opaque graphite fill for a
      translucent, blurred one while keeping the metal border and highlight. */
@@ -335,21 +352,24 @@
     }
   }
 
-  /* Seats are small round dots (sampled palette). The button box is the dot;
-     ::after is an invisible >=44px hit box and ::before carries the press
-     ripple or, for the selected seat, the orange label badge. Overlapping hit
-     boxes are resolved to the nearest seat by SeatMap. */
+  /* Seats are small round dots (sampled palette).
+     Layering inside the map's stacking context, bottom to top:
+       ::after      invisible >=44px hit box (z 1)
+       ::before     press ripple (z 1, no pointer events)
+       .seat-dot    the visible dot (z 2) or, when selected, the badge (z 3)
+     Buttons never create their own stacking context (no z-index/transform on
+     the button), so every visible dot paints above every neighbour's hit box.
+     Gaps between dots belong to the hit boxes; where those overlap, SeatMap
+     re-targets the click to the nearest seat centre. */
   .seat {
     position: relative;
-    isolation: isolate;
-    display: inline-grid;
+    display: inline-block;
     width: var(--seat-size);
     height: var(--seat-size);
     flex: 0 0 auto;
-    place-items: center;
-    border: 1px solid transparent;
-    border-radius: 9999px;
-    background: var(--color-seat-available);
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: transparent;
     font-family: var(--font-sans), ui-sans-serif, system-ui;
     font-size: max(calc(var(--seat-size) * 0.62), 0.625rem);
@@ -358,12 +378,6 @@
     line-height: 1;
     white-space: nowrap;
     -webkit-tap-highlight-color: transparent;
-    transition:
-      background-color 220ms ease,
-      border-color 220ms ease,
-      color 220ms ease,
-      transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
-      box-shadow 220ms ease;
   }
 
   .seat::after {
@@ -371,10 +385,10 @@
     position: absolute;
     left: 50%;
     top: 50%;
+    z-index: 1;
     width: max(var(--seat-hit), 100%);
     height: max(var(--seat-hit), 100%);
     transform: translate(-50%, -50%);
-    border-radius: 0;
   }
 
   .seat:disabled::after {
@@ -386,12 +400,12 @@
     position: absolute;
     left: 50%;
     top: 50%;
-    z-index: -1;
+    z-index: 1;
     width: calc(var(--seat-size) * 2.2);
     height: calc(var(--seat-size) * 2.2);
     transform: translate(-50%, -50%) scale(0);
     border-radius: 999px;
-    background: rgba(160, 166, 168, 0.32);
+    background: rgba(160, 166, 168, 0.3);
     pointer-events: none;
     opacity: 0;
     transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease;
@@ -403,47 +417,63 @@
     transition-duration: 220ms;
   }
 
-  @media (hover: hover) {
-    .seat:hover:not(:disabled) {
-      z-index: 2;
-      background: color-mix(in srgb, var(--color-seat-available) 72%, white);
-    }
+  .seat-dot {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 2;
+    display: grid;
+    width: var(--seat-size);
+    height: var(--seat-size);
+    place-items: center;
+    transform: translate(-50%, -50%);
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background: var(--color-seat-available);
+    color: transparent;
+    transition:
+      background-color 220ms ease,
+      border-color 220ms ease,
+      transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 220ms ease;
   }
 
-  .seat[data-category="premium"] { background: var(--color-seat-premium); }
-  .seat[data-category="recliner"] { background: var(--color-seat-recliner); }
-  .seat[data-category="wheelchair"] { background: var(--color-seat-accessible); }
+  .seat:focus-visible {
+    outline: none;
+  }
+
+  .seat:focus-visible .seat-dot {
+    outline: 2px solid var(--color-metal-light);
+    outline-offset: 3px;
+  }
+
+  .seat[data-category="premium"] .seat-dot { background: var(--color-seat-premium); }
+  .seat[data-category="recliner"] .seat-dot { background: var(--color-seat-recliner); }
+  .seat[data-category="wheelchair"] .seat-dot { background: var(--color-seat-accessible); }
 
   @media (hover: hover) {
-    .seat[data-category="recliner"]:hover:not(:disabled) {
+    .seat:hover:not(:disabled):not([data-seat-state="primary"]):not([data-seat-state="secondary"]) .seat-dot {
+      background: color-mix(in srgb, var(--color-seat-available) 70%, white);
+    }
+    .seat[data-category="recliner"]:hover:not(:disabled):not([data-seat-state="primary"]):not([data-seat-state="secondary"]) .seat-dot {
       background: color-mix(in srgb, var(--color-seat-recliner) 70%, #f0a070);
     }
-    .seat[data-category="wheelchair"]:hover:not(:disabled) {
+    .seat[data-category="wheelchair"]:hover:not(:disabled):not([data-seat-state="primary"]):not([data-seat-state="secondary"]) .seat-dot {
       background: color-mix(in srgb, var(--color-seat-accessible) 75%, white);
     }
   }
 
-  .seat-label {
-    position: relative;
-    z-index: 1;
-  }
-
   /* Selected seat: rounded-square orange badge with the seat label, ~1.8x the
      dot, soft glow and the seat-pop entrance. */
-  .seat[data-seat-state="primary"] {
+  .seat[data-seat-state="primary"] .seat-dot {
     z-index: 3;
-    background: transparent;
-    color: #fff;
-  }
-
-  .seat[data-seat-state="primary"]::before {
-    width: max(calc(var(--seat-size) * 1.8 + 0.6em), 2.35em);
-    height: max(calc(var(--seat-size) * 1.8), 1.7em);
-    border: 1px solid rgba(255, 200, 160, 0.45);
+    width: max(calc(var(--seat-size) * 1.8 + 0.6em), 2.9em);
+    height: max(calc(var(--seat-size) * 1.8), 2.05em);
+    font-size: max(calc(var(--seat-size) * 0.62), 0.75rem);
+    border-color: rgba(255, 200, 160, 0.45);
     border-radius: max(calc(var(--seat-size) * 0.42), 0.42em);
     background: linear-gradient(180deg, #f6874a 0%, var(--color-seat-selected) 55%, #df5f1f 100%);
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    color: #fff;
     box-shadow:
       inset 0 1px rgba(255, 255, 255, 0.35),
       0 0 0 3px rgba(240, 111, 44, 0.16),
@@ -452,22 +482,24 @@
     animation: seat-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
 
-  .seat[data-seat-state="secondary"] {
-    z-index: 3;
+  .seat[data-seat-state="secondary"] .seat-dot {
     border: 1.5px solid var(--color-seat-selected);
-    background: rgba(240, 111, 44, 0.16);
+    background: rgba(240, 111, 44, 0.18);
     box-shadow: 0 0 12px rgba(240, 111, 44, 0.35);
-    transform: scale(1.35);
+    transform: translate(-50%, -50%) scale(1.35);
   }
 
   .seat[data-seat-state="unavailable"] {
     cursor: not-allowed;
-    border: 1px solid #34393a;
+  }
+
+  .seat[data-seat-state="unavailable"] .seat-dot {
+    border-color: #34393a;
     background: transparent;
     opacity: 0.7;
   }
 
-  .seat[data-category="recliner"][data-seat-state="unavailable"] {
+  .seat[data-category="recliner"][data-seat-state="unavailable"] .seat-dot {
     border-color: #4a3a2e;
   }
 
@@ -478,9 +510,9 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .seat,
+    .seat-dot,
     .seat::before { transition: none; }
-    .seat[data-seat-state="primary"]::before { animation: none; }
+    .seat[data-seat-state="primary"] .seat-dot { animation: none; }
   }
 
   /* Amber sightline from the screen arc to the selected seat. */
