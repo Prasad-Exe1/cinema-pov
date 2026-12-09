@@ -1,0 +1,182 @@
+{
+  "baseUrl": "http://127.0.0.1:3100",
+  "renderer": "Chromium headless + SwiftShader (software WebGL)",
+  "runs": [
+    {
+      "label": "high-G10",
+      "tier": "high",
+      "activeTier": "high",
+      "seat": "G10",
+      "seatSheen": true,
+      "calls": 26,
+      "triangles": 606528,
+      "points": 400,
+      "pixelRatio": 1,
+      "benchmark": {
+        "frames": 120,
+        "renderMs": {
+          "averageMs": 741.13,
+          "p95Ms": 789.1
+        },
+        "frameIntervalMs": {
+          "averageMs": 745.77,
+          "p95Ms": 800
+        },
+        "calls": 26,
+        "triangles": 606528,
+        "points": 400
+      }
+    },
+    {
+      "label": "high-A4",
+      "tier": "high",
+      "activeTier": "high",
+      "seat": "A4",
+      "seatSheen": true,
+      "calls": 24,
+      "triangles": 606956,
+      "points": 400,
+      "pixelRatio": 1,
+      "benchmark": {
+        "frames": 120,
+        "renderMs": {
+          "averageMs": 674.77,
+          "p95Ms": 739.7
+        },
+        "frameIntervalMs": {
+          "averageMs": 681.48,
+          "p95Ms": 749.9
+        },
+        "calls": 24,
+        "triangles": 606956,
+        "points": 400
+      }
+    },
+    {
+      "label": "medium-G10",
+      "tier": "medium",
+      "activeTier": "medium",
+      "seat": "G10",
+      "seatSheen": true,
+      "calls": 26,
+      "triangles": 606528,
+      "points": 200,
+      "pixelRatio": 1,
+      "benchmark": {
+        "frames": 120,
+        "renderMs": {
+          "averageMs": 744.37,
+          "p95Ms": 973.3
+        },
+        "frameIntervalMs": {
+          "averageMs": 751.37,
+          "p95Ms": 983.2
+        },
+        "calls": 26,
+        "triangles": 606528,
+        "points": 200
+      }
+    },
+    {
+      "label": "medium-A4",
+      "tier": "medium",
+      "activeTier": "medium",
+      "seat": "A4",
+      "seatSheen": true,
+      "calls": 24,
+      "triangles": 606956,
+      "points": 200,
+      "pixelRatio": 1,
+      "benchmark": {
+        "frames": 120,
+        "renderMs": {
+          "averageMs": 673.98,
+          "p95Ms": 723.8
+        },
+        "frameIntervalMs": {
+          "averageMs": 680.64,
+          "p95Ms": 733.3
+        },
+        "calls": 24,
+        "triangles": 606956,
+        "points": 200
+      }
+    },
+    {
+      "label": "low-G10",
+      "tier": "low",
+      "activeTier": "low",
+      "seat": "G10",
+      "seatSheen": true,
+      "calls": 25,
+      "triangles": 571968,
+      "points": 0,
+      "pixelRatio": 1,
+      "benchmark": {
+        "frames": 120,
+        "renderMs": {
+          "averageMs": 684.81,
+          "p95Ms": 820.9
+        },
+        "frameIntervalMs": {
+          "averageMs": 684.43,
+          "p95Ms": 750
+        },
+        "calls": 25,
+        "triangles": 571968,
+        "points": 0
+      }
+    },
+    {
+      "label": "low-A4",
+      "tier": "low",
+      "activeTier": "low",
+      "seat": "A4",
+      "seatSheen": true,
+      "calls": 21,
+      "triangles": 560732,
+      "points": 0,
+      "pixelRatio": 1,
+      "benchmark": {
+        "frames": 120,
+        "renderMs": {
+          "averageMs": 624.43,
+          "p95Ms": 715.8
+        },
+        "frameIntervalMs": {
+          "averageMs": 627.29,
+          "p95Ms": 716.6
+        },
+        "calls": 21,
+        "triangles": 560732,
+        "points": 0
+      }
+    },
+    {
+      "label": "high-G10-nosheen",
+      "tier": "high",
+      "activeTier": "high",
+      "seat": "G10",
+      "seatSheen": false,
+      "calls": 26,
+      "triangles": 606528,
+      "points": 400,
+      "pixelRatio": 1,
+      "benchmark": {
+        "frames": 120,
+        "renderMs": {
+          "averageMs": 728.6,
+          "p95Ms": 801.5
+        },
+        "frameIntervalMs": {
+          "averageMs": 732.74,
+          "p95Ms": 816.6
+        },
+        "calls": 26,
+        "triangles": 606528,
+        "points": 400
+      }
+    }
+  ],
+  "consoleErrors": []
+}
