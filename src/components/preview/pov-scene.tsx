@@ -49,7 +49,7 @@ export default function PovScene({
   onTransitionComplete?: () => void;
 }) {
   const tier = useQualityTier();
-  const settings = QUALITY_SETTINGS[tier];
+  const settings = useMemo(() => withQaOverrides(QUALITY_SETTINGS[tier]), [tier]);
   return (
     <Canvas
       dpr={settings.dpr}
@@ -97,6 +97,16 @@ function InitialRender() {
     return () => cancelAnimationFrame(frame);
   }, [invalidate]);
   return null;
+}
+
+/** QA-only: `sessionStorage["cinema-pov-sheen"] = "0"` disables seat sheen to measure its cost. */
+function withQaOverrides(settings: QualitySettings): QualitySettings {
+  try {
+    if (window.sessionStorage.getItem("cinema-pov-sheen") === "0") return { ...settings, seatSheen: false };
+  } catch {
+    // storage unavailable
+  }
+  return settings;
 }
 
 function SceneClockProvider({ active, children }: { active: boolean; children: React.ReactNode }) {
@@ -164,27 +174,50 @@ function SceneDebugHook({ tier }: { tier: QualityTier }) {
         const { calls, triangles, points } = gl.info.render;
         return { calls, triangles, points, pixelRatio: gl.getPixelRatio() };
       },
-      benchmark: (frames = 120) => {
-        const context = gl.getContext();
-        gl.render(scene, camera);
-        const samples: number[] = [];
-        for (let index = 0; index < frames; index += 1) {
-          const start = performance.now();
-          gl.render(scene, camera);
-          context.finish();
-          samples.push(performance.now() - start);
-        }
-        samples.sort((a, b) => a - b);
-        const average = samples.reduce((sum, value) => sum + value, 0) / samples.length;
-        return {
-          frames,
-          averageMs: Number(average.toFixed(2)),
-          p95Ms: Number(samples[Math.floor(samples.length * 0.95)].toFixed(2)),
-          calls: gl.info.render.calls,
-          triangles: gl.info.render.triangles,
-          points: gl.info.render.points,
-        };
-      },
+      /**
+       * Two measurements over `frames` frames:
+       * - renderMs: one gl.render plus a 1px readPixels, which blocks until
+       *   the GPU (here SwiftShader) has actually finished the frame;
+       * - frameIntervalMs: the rAF-to-rAF interval while rendering every
+       *   frame, i.e. the frame time a user would see.
+       */
+      benchmark: (frames = 120) =>
+        new Promise((resolve) => {
+          const context = gl.getContext();
+          const pixel = new Uint8Array(4);
+          const renderSamples: number[] = [];
+          const intervalSamples: number[] = [];
+          let previous = 0;
+          const stats = (values: number[]) => {
+            const sorted = [...values].sort((a, b) => a - b);
+            const average = sorted.reduce((sum, value) => sum + value, 0) / Math.max(1, sorted.length);
+            return {
+              averageMs: Number(average.toFixed(2)),
+              p95Ms: Number((sorted[Math.floor(sorted.length * 0.95)] ?? 0).toFixed(2)),
+            };
+          };
+          const step = (now: number) => {
+            if (previous) intervalSamples.push(now - previous);
+            previous = now;
+            const start = performance.now();
+            gl.render(scene, camera);
+            context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, pixel);
+            renderSamples.push(performance.now() - start);
+            if (renderSamples.length < frames) {
+              requestAnimationFrame(step);
+            } else {
+              resolve({
+                frames,
+                renderMs: stats(renderSamples),
+                frameIntervalMs: stats(intervalSamples),
+                calls: gl.info.render.calls,
+                triangles: gl.info.render.triangles,
+                points: gl.info.render.points,
+              });
+            }
+          };
+          requestAnimationFrame(step);
+        }),
     };
     return () => {
       delete target.__cinemaPovDebug;

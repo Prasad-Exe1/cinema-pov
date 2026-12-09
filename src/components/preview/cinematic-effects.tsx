@@ -3,6 +3,7 @@
 import { useThree } from "@react-three/fiber";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { getAudienceSeats, hashUnit } from "@/lib/audience";
 import { getAllSeats, getEyeHeightM, getRowDistanceM, type getRoomBounds } from "@/lib/geometry";
 import type { QualitySettings } from "@/lib/quality";
 import type { Auditorium, Seat } from "@/types/cinema";
@@ -194,7 +195,7 @@ const beamFragment = /* glsl */ `
   varying float vU;
   void main() {
     float edge = smoothstep(0.0, 0.32, vU) * smoothstep(1.0, 0.68, vU);
-    float lensGlow = mix(1.0, 0.16, pow(vT, 0.7));
+    float lensGlow = mix(1.0, 0.38, pow(vT, 0.85));
     float nearLens = smoothstep(0.0, 0.035, vT);
     float atScreen = 1.0 - smoothstep(0.93, 1.0, vT) * 0.6;
     float alpha = uIntensity * edge * lensGlow * nearLens * atScreen * uFlicker;
@@ -225,7 +226,7 @@ export function ProjectorBeam({
         fragmentShader: beamFragment,
         uniforms: {
           uColor: { value: new THREE.Color("#bcd6e2") },
-          uIntensity: { value: 0.13 },
+          uIntensity: { value: 0.2 },
           uFlicker: { value: 1 },
         },
         transparent: true,
@@ -311,7 +312,7 @@ const moteFragment = /* glsl */ `
   void main() {
     float d = length(gl_PointCoord - 0.5);
     float disc = smoothstep(0.5, 0.0, d);
-    float alpha = disc * vAlpha * 0.6;
+    float alpha = disc * vAlpha * 0.85;
     gl_FragColor = vec4(uColor * alpha, alpha);
   }
 `;
@@ -366,7 +367,7 @@ export function DustMotes({
         fragmentShader: moteFragment,
         uniforms: {
           uTime: clock.time,
-          uSize: { value: 42 },
+          uSize: { value: 70 },
           uPixelRatio: { value: 1 },
           uColor: { value: new THREE.Color("#d8e9f0") },
         },
@@ -392,57 +393,6 @@ export function DustMotes({
 /* ------------------------------------------------------------------------- */
 /* Audience silhouettes                                                        */
 /* ------------------------------------------------------------------------- */
-
-/** FNV-1a hash of a string to [0, 1). Deterministic across sessions. */
-export function hashUnit(value: string) {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0) / 4294967296;
-}
-
-export const AUDIENCE_OCCUPANCY = 0.35;
-
-/**
- * Seats that get a silhouette: ~35 % of non-selected available seats, chosen
- * by hash of seat id. The selected seat, its two neighbours and the seat
- * directly in front are always kept empty so the view is never blocked.
- */
-export function getAudienceSeats(
-  auditorium: Auditorium,
-  selected: Seat,
-  mode: QualitySettings["audience"],
-) {
-  const seats = getAllSeats(auditorium);
-  const sameRow = seats
-    .filter((seat) => seat.rowIndex === selected.rowIndex)
-    .sort((a, b) => a.xM - b.xM);
-  const position = sameRow.findIndex((seat) => seat.id === selected.id);
-  const keepClear = new Set<string>([selected.id]);
-  if (position > 0) keepClear.add(sameRow[position - 1].id);
-  if (position >= 0 && position < sameRow.length - 1) keepClear.add(sameRow[position + 1].id);
-  const rowAhead = seats.filter((seat) => seat.rowIndex === selected.rowIndex - 1);
-  if (rowAhead.length) {
-    const inFront = rowAhead.reduce((best, seat) =>
-      Math.abs(seat.xM - selected.xM) < Math.abs(best.xM - selected.xM) ? seat : best,
-    );
-    keepClear.add(inFront.id);
-  }
-
-  return seats.filter((seat) => {
-    if (keepClear.has(seat.id)) return false;
-    if (seat.category === "wheelchair" || seat.availability !== "available") return false;
-    if (
-      mode === "rows-ahead" &&
-      !(seat.rowIndex < selected.rowIndex && seat.rowIndex >= selected.rowIndex - 3)
-    ) {
-      return false;
-    }
-    return hashUnit(`${auditorium.id}:${seat.id}`) < AUDIENCE_OCCUPANCY;
-  });
-}
 
 /**
  * Instanced head + shoulders silhouettes (one sphere and one capsule mesh).
@@ -562,7 +512,7 @@ export function ScreenGlow({ auditorium, centerY }: { auditorium: Auditorium; ce
         fragmentShader: glowFragment,
         uniforms: {
           uColor: { value: new THREE.Color("#a9c6d3") },
-          uIntensity: { value: 0.32 },
+          uIntensity: { value: 0.5 },
           uInner: { value: new THREE.Vector2(widthM / glowWidth, heightM / glowHeight) },
         },
         transparent: true,
