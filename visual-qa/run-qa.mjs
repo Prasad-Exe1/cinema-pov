@@ -9,11 +9,10 @@ const baseUrl = `http://127.0.0.1:${port}`;
 const scripts = process.argv.slice(2).length
   ? process.argv.slice(2)
   : [
+      "visual-qa/v3.mjs",
       "visual-qa/interaction-check.mjs",
       "visual-qa/final-design-check.mjs",
       "visual-qa/transition-polish-check.mjs",
-      "visual-qa/capture.mjs final",
-      "visual-qa/parity.mjs",
       "visual-qa/cinematic-tiers.mjs",
     ];
 

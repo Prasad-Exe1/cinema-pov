@@ -7,18 +7,16 @@ export async function waitForMap(page) {
 }
 
 /**
- * Open the mobile POV sheet's expanded details. The sheet only exists below
- * the lg breakpoint and mounts once the camera has arrived, so wait for it.
+ * Open the POV seat-details sheet (tap the metrics strip). The strip mounts
+ * once the camera has arrived, so wait for it. Same UI at every width.
  */
 export async function expandSheet(page) {
-  const viewport = page.viewportSize();
-  if (viewport && viewport.width >= 1024) return;
-  const handle = page.getByRole("button", { name: /^(Expand|Collapse) seat details$/ });
-  await handle.waitFor({ state: "visible", timeout: 20_000 });
-  if ((await handle.getAttribute("aria-expanded")) !== "true") {
-    await handle.click();
+  const strip = page.getByRole("button", { name: /^(Show|Hide) seat details for / });
+  await strip.waitFor({ state: "visible", timeout: 20_000 });
+  if ((await strip.getAttribute("aria-expanded")) !== "true") {
+    await strip.click();
   }
-  await page.getByRole("button", { name: "Collapse seat details" }).waitFor();
+  await page.getByRole("button", { name: /^Hide seat details for / }).waitFor();
 }
 
 export const browserArgs = ["--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"];

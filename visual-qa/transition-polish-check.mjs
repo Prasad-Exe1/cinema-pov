@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { waitForMap } from "./qa-helpers.mjs";
+import { expandSheet, waitForMap } from "./qa-helpers.mjs";
 
 const baseUrl = process.env.CINEMA_POV_BASE_URL ?? "http://127.0.0.1:3100";
 const auditoriumPath = "/theatres/amb-cinemas-gachibowli/screen-1-dolby";
@@ -64,6 +64,7 @@ await desktopPage.getByRole("button", { name: /Row G, seat 10,/ }).click();
 await desktopPage.getByRole("button", { name: "Experience POV" }).click();
 await desktopPage.getByText("G10 Perspective", { exact: false }).first().waitFor();
 await desktopPage.waitForTimeout(1800);
+await expandSheet(desktopPage);
 await desktopPage.getByRole("button", { name: "Next seat" }).click();
 await desktopPage.waitForTimeout(900);
 await desktopPage.getByRole("button", { name: "Back to seat map" }).click();
