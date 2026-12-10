@@ -35,7 +35,7 @@ export function AuditoriumCard({
 
       <dl className="mt-7 grid grid-cols-3 gap-3 border-y border-line/70 py-4">
         <div>
-          <dt className="font-mono text-[9px] uppercase tracking-[0.13em] text-faint">
+          <dt className="text-[12.5px] text-faint">
             Screen
           </dt>
           <dd className="mt-1.5 text-sm text-ink">
@@ -43,7 +43,7 @@ export function AuditoriumCard({
           </dd>
         </div>
         <div>
-          <dt className="font-mono text-[9px] uppercase tracking-[0.13em] text-faint">
+          <dt className="text-[12.5px] text-faint">
             Layout
           </dt>
           <dd className="mt-1.5 text-sm text-ink">
@@ -51,7 +51,7 @@ export function AuditoriumCard({
           </dd>
         </div>
         <div>
-          <dt className="font-mono text-[9px] uppercase tracking-[0.13em] text-faint">
+          <dt className="text-[12.5px] text-faint">
             Seats
           </dt>
           <dd className="mt-1.5 text-sm text-ink">{seats}</dd>
@@ -63,7 +63,7 @@ export function AuditoriumCard({
           status={auditorium.geometryStatus}
           compact
         />
-        <span className="font-mono text-[9px] uppercase tracking-[0.13em] text-muted opacity-0 transition-opacity group-hover:opacity-100">
+        <span className="text-[12.5px] text-muted opacity-0 transition-opacity group-hover:opacity-100">
           Open seat map
         </span>
       </div>

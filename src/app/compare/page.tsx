@@ -181,7 +181,7 @@ function ExampleCompare({
       <div className="flex items-center justify-between border-b border-line/70 px-4 py-3">
         <div className="flex items-center gap-2">
           <Columns2 className="size-3.5 text-faint" />
-          <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+          <span className="text-[12.5px] text-muted">
             Example comparison
           </span>
         </div>
@@ -203,7 +203,7 @@ function ExampleCompare({
 
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-line/70 px-4 py-2.5 text-[10px]">
         <span className="text-ink">{formatMetres(metricsA.distanceToScreenM)}</span>
-        <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-faint">
+        <span className="text-[12px] text-faint">
           Distance
         </span>
         <span className="text-right text-ink">
@@ -214,7 +214,7 @@ function ExampleCompare({
         <span className="text-ink">
           {formatDegrees(metricsA.horizontalAngleDeg)} off
         </span>
-        <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-faint">
+        <span className="text-[12px] text-faint">
           Offset
         </span>
         <span className="text-right text-ink">
@@ -223,7 +223,7 @@ function ExampleCompare({
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-line/70 px-4 py-2.5 text-[10px]">
         <span className="text-accent">{metricsA.immersionScore}/100</span>
-        <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-faint">
+        <span className="text-[12px] text-faint">
           Score
         </span>
         <span className="text-right text-accent">
@@ -267,7 +267,7 @@ function ExampleSeatPanel({
         <span className="font-mono text-[9px] text-muted">{metrics.seat.id}</span>
       </div>
       <div className="relative mt-3 aspect-[4/3] overflow-hidden rounded-md border border-line bg-black">
-        <div className="absolute inset-0 bg-grid-faint opacity-20" />
+        <div className="absolute inset-0 opacity-0" />
         <div
           className="absolute left-1/2 top-[18%] w-[84%] -translate-x-1/2 overflow-hidden rounded-[1px] border border-white/10 bg-[#070908] shadow-[0_0_26px_rgba(226,220,201,0.12)]"
           style={{
