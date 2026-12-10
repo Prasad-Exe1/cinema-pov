@@ -515,6 +515,37 @@
     .seat[data-seat-state="primary"] .seat-dot { animation: none; }
   }
 
+  /* POV finishing overlays (CSS only, on the preview container). */
+  .pov-vignette {
+    background:
+      radial-gradient(ellipse 85% 70% at 50% 42%, transparent 52%, rgba(0, 0, 0, 0.42) 82%, rgba(0, 0, 0, 0.72) 100%);
+  }
+
+  .pov-grain {
+    position: absolute;
+    inset: -64px;
+    opacity: 0.05;
+    background-repeat: repeat;
+    background-size: 128px 128px;
+    animation: pov-grain 0.8s steps(8) infinite;
+  }
+
+  @keyframes pov-grain {
+    0% { transform: translate(0, 0); }
+    12.5% { transform: translate(-23px, 17px); }
+    25% { transform: translate(31px, -9px); }
+    37.5% { transform: translate(-11px, -29px); }
+    50% { transform: translate(19px, 27px); }
+    62.5% { transform: translate(-33px, 5px); }
+    75% { transform: translate(7px, -21px); }
+    87.5% { transform: translate(27px, 13px); }
+    100% { transform: translate(0, 0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pov-grain { display: none; }
+  }
+
   /* Amber sightline from the screen arc to the selected seat. */
   .sightline-draw {
     stroke-dasharray: 1;

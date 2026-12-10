@@ -14,6 +14,7 @@ const scripts = process.argv.slice(2).length
       "visual-qa/transition-polish-check.mjs",
       "visual-qa/capture.mjs final",
       "visual-qa/parity.mjs",
+      "visual-qa/cinematic-tiers.mjs",
     ];
 
 if (!existsSync(path.resolve(".next/BUILD_ID"))) {

@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { Component, Suspense, type ReactNode } from "react";
+import type { OverlayMedia } from "@/lib/media-config";
 import type { Auditorium, Seat } from "@/types/cinema";
+import { CinematicOverlays } from "./cinematic-overlays";
 import type { CameraMotionMode } from "./pov-scene";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +26,7 @@ export function PovPreviewCanvas({
   active = true,
   resetViewToken = 0,
   onTransitionComplete,
+  media = {},
   className,
 }: {
   auditorium: Auditorium;
@@ -32,6 +35,7 @@ export function PovPreviewCanvas({
   active?: boolean;
   resetViewToken?: number;
   onTransitionComplete?: () => void;
+  media?: OverlayMedia;
   className?: string;
 }) {
   return (
@@ -48,6 +52,7 @@ export function PovPreviewCanvas({
           />
         </Suspense>
       </CanvasErrorBoundary>
+      <CinematicOverlays active={active} media={media} />
     </div>
   );
 }
