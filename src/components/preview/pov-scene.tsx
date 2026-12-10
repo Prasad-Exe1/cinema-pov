@@ -2,7 +2,7 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import {
   getAllSeats,
@@ -31,6 +31,7 @@ import {
   useSceneClock,
   useSceneClockSource,
 } from "./cinematic-effects";
+import { coverFit, createProjectionTexture } from "./screen-picture";
 
 export type CameraMotionMode = "enter" | "switch" | "exit" | "settled";
 
@@ -41,6 +42,7 @@ export default function PovScene({
   active,
   resetViewToken,
   onTransitionComplete,
+  screenPoster,
 }: {
   auditorium: Auditorium;
   seat: Seat;
@@ -48,6 +50,8 @@ export default function PovScene({
   active: boolean;
   resetViewToken: number;
   onTransitionComplete?: () => void;
+  /** Public URL of a poster that is known (server-checked) to exist. */
+  screenPoster?: string;
 }) {
   const tier = useQualityTier();
   const settings = useMemo(() => withQaOverrides(QUALITY_SETTINGS[tier]), [tier]);
@@ -72,8 +76,10 @@ export default function PovScene({
       }}
       aria-label={`Seated cinema perspective from ${seat.id}. Drag to look around. ${auditorium.geometryStatus} geometry.`}
     >
-      <color attach="background" args={["#030506"]} />
-      <fog attach="fog" args={["#030506", 20, 62]} />
+      {/* Near-black room; the far walls and ceiling dissolve into a cool
+          haze while near rows and silhouettes stay dark against it. */}
+      <color attach="background" args={["#0e171c"]} />
+      <fog attach="fog" args={["#1d2e37", 4, 36]} />
       <InitialRender />
       <ResponsiveLens />
       <QualityProbe />
@@ -86,7 +92,7 @@ export default function PovScene({
         onTransitionComplete={onTransitionComplete}
       />
       <SceneClockProvider active={active}>
-        <AuditoriumWorld auditorium={auditorium} selectedSeat={seat} settings={settings} />
+        <AuditoriumWorld auditorium={auditorium} selectedSeat={seat} settings={settings} screenPoster={screenPoster} />
       </SceneClockProvider>
     </Canvas>
   );
@@ -496,7 +502,7 @@ function CameraController({
   return null;
 }
 
-function AuditoriumWorld({ auditorium, selectedSeat, settings }: { auditorium: Auditorium; selectedSeat: Seat; settings: QualitySettings }) {
+function AuditoriumWorld({ auditorium, selectedSeat, settings, screenPoster }: { auditorium: Auditorium; selectedSeat: Seat; settings: QualitySettings; screenPoster?: string }) {
   const bounds = useMemo(() => getRoomBounds(auditorium), [auditorium]);
   const centerY = getScreenCenterHeightM(auditorium);
   return (
@@ -508,7 +514,7 @@ function AuditoriumWorld({ auditorium, selectedSeat, settings }: { auditorium: A
       <Audience auditorium={auditorium} selectedSeat={selectedSeat} mode={settings.audience} />
       <SelectedSeatMarker auditorium={auditorium} seat={selectedSeat} />
       <ScreenGlow auditorium={auditorium} centerY={centerY} />
-      <ProjectionScreen auditorium={auditorium} centerY={centerY} />
+      <ProjectionScreen auditorium={auditorium} centerY={centerY} posterUrl={screenPoster} />
       <ProjectorBeam auditorium={auditorium} bounds={bounds} settings={settings} />
       <DustMotes auditorium={auditorium} bounds={bounds} count={settings.dustMotes} />
       <AcousticPanels bounds={bounds} />
@@ -655,7 +661,7 @@ function CinemaSeats({ auditorium, selectedSeatId, sheen }: { auditorium: Audito
       upholstery.set(
         chair.id === selectedSeatId
           ? "#e8692a"
-          : chair.category === "recliner" ? "#33060a" : chair.category === "premium" ? "#45080d" : "#3d070c",
+          : chair.category === "recliner" ? "#29050a" : chair.category === "premium" ? "#33060b" : "#2e050a",
       );
 
       dummy.rotation.set(-0.06, 0, 0);
@@ -763,20 +769,56 @@ function createScreenGeometry(auditorium: Auditorium) {
   return geometry;
 }
 
-function ProjectionScreen({ auditorium, centerY }: { auditorium: Auditorium; centerY: number }) {
+function ProjectionScreen({ auditorium, centerY, posterUrl }: { auditorium: Auditorium; centerY: number; posterUrl?: string }) {
+  const ratio = auditorium.screen.widthM / auditorium.screen.heightM;
   const geometry = useMemo(() => createScreenGeometry(auditorium), [auditorium]);
-  const projection = useMemo(() => createProjectionTexture(auditorium.screen.widthM / auditorium.screen.heightM), [auditorium.screen.heightM, auditorium.screen.widthM]);
+  const projection = useMemo(() => createProjectionTexture(ratio), [ratio]);
+  const [poster, setPoster] = useState<THREE.Texture | null>(null);
   const clock = useSceneClock();
+  const { invalidate } = useThree();
 
-  // Driven by the shared ~10 FPS scene clock, which already applies the
-  // pause conditions (inactive, reduced motion, <=4 cores, data saver).
-  useEffect(() => clock.subscribe((seconds) => projection.update(seconds)), [clock, projection]);
+  // Procedural mist runs on the shared ~10 FPS scene clock, which already
+  // applies the pause conditions (inactive, reduced motion, <=4 cores, data saver).
+  useEffect(() => {
+    if (poster) return;
+    return clock.subscribe((seconds) => projection.update(seconds));
+  }, [clock, poster, projection]);
+
+  // The poster URL only reaches the client when the file exists on the
+  // server, so a missing file is never requested. Load errors fall back
+  // silently to the procedural frame.
+  useEffect(() => {
+    if (!posterUrl) return;
+    let cancelled = false;
+    let loaded: THREE.Texture | null = null;
+    new THREE.TextureLoader().load(
+      posterUrl,
+      (texture) => {
+        if (cancelled) {
+          texture.dispose();
+          return;
+        }
+        texture.colorSpace = THREE.SRGBColorSpace;
+        coverFit(texture, ratio);
+        loaded = texture;
+        setPoster(texture);
+        invalidate();
+      },
+      undefined,
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+      loaded?.dispose();
+      setPoster(null);
+    };
+  }, [invalidate, posterUrl, ratio]);
 
   useEffect(() => () => { geometry.dispose(); projection.texture.dispose(); }, [geometry, projection]);
   return (
     <group position={[0, centerY, 0]}>
       <mesh position={[0, 0, -0.06]}><planeGeometry args={[auditorium.screen.widthM + 0.2, auditorium.screen.heightM + 0.2]} /><meshBasicMaterial color="#010101" /></mesh>
-      <mesh geometry={geometry}><meshBasicMaterial map={projection.texture} toneMapped={false} fog={false} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={geometry}><meshBasicMaterial map={poster ?? projection.texture} toneMapped={false} fog={false} side={THREE.DoubleSide} /></mesh>
     </group>
   );
 }
@@ -817,10 +859,10 @@ function AcousticPanels({ bounds }: { bounds: ReturnType<typeof getRoomBounds> }
 function RoomLighting({ centerY, depthM, screenHeightM }: { centerY: number; depthM: number; screenHeightM: number }) {
   return (
     <>
-      <ambientLight intensity={0.16} />
+      <ambientLight intensity={0.1} />
       {/* Dim warm house light: keeps the velvet readable during the overhead
           dive without competing with the cool screen light. */}
-      <pointLight position={[0, 7.5, depthM * 0.5]} intensity={9} distance={28} decay={1.7} color="#ffc9a3" />
+      <pointLight position={[0, 7.5, depthM * 0.5]} intensity={4} distance={26} decay={1.7} color="#ffc9a3" />
       <hemisphereLight args={["#6f8c98", "#020303", 0.26]} />
       {/* Screen spill: lowered and pushed out so it rims the front rows'
           headrests and the audience silhouettes with cool light. */}
@@ -830,71 +872,3 @@ function RoomLighting({ centerY, depthM, screenHeightM }: { centerY: number; dep
   );
 }
 
-function createProjectionTexture(ratio: number) {
-  const width = 960;
-  const height = Math.round(width / ratio);
-  const canvas = document.createElement("canvas");
-  const background = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  background.width = width;
-  background.height = height;
-  const context = canvas.getContext("2d");
-  const backgroundContext = background.getContext("2d");
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-
-  if (!context || !backgroundContext) {
-    return { texture, update: () => undefined };
-  }
-
-  const sky = backgroundContext.createLinearGradient(0, 0, 0, height);
-  // Bright, slightly blown-out projection like the reference frame.
-  sky.addColorStop(0, "#9fc2d0");
-  sky.addColorStop(0.5, "#f2f8fa");
-  sky.addColorStop(1, "#86a3ae");
-  backgroundContext.fillStyle = sky;
-  backgroundContext.fillRect(0, 0, width, height);
-  drawDune(backgroundContext, width, height, 0.58, 0.11, "#88a3ad", 0.4);
-  drawDune(backgroundContext, width, height, 0.69, 0.17, "#5a737c", 1.6);
-  drawDune(backgroundContext, width, height, 0.82, 0.12, "#34474e", 2.4);
-
-  const update = (timeSeconds: number) => {
-    context.clearRect(0, 0, width, height);
-    context.drawImage(background, 0, 0);
-    const pulse = 1 + Math.sin(timeSeconds * 0.45) * 0.035;
-    context.fillStyle = "rgba(235,245,247,.8)";
-    context.beginPath();
-    context.arc(width * 0.72, height * 0.27, height * 0.07 * pulse, 0, Math.PI * 2);
-    context.fill();
-
-    const travel = (timeSeconds * 0.0075) % 0.055;
-    const personX = width * (0.49 + travel);
-    const personY = height * (0.59 + Math.sin(timeSeconds * 1.7) * 0.002);
-    context.fillStyle = "#252525";
-    context.beginPath();
-    context.arc(personX, personY, height * 0.018, 0, Math.PI * 2);
-    context.fill();
-    context.fillRect(personX - width * 0.006, personY + height * 0.014, width * 0.012, height * 0.09);
-    texture.needsUpdate = true;
-  };
-
-  update(0);
-  return { texture, update };
-}
-
-function drawDune(context: CanvasRenderingContext2D, width: number, height: number, baseline: number, amplitude: number, color: string, phase: number) {
-  context.beginPath();
-  context.moveTo(0, height);
-  for (let step = 0; step <= 32; step += 1) {
-    const x = (step / 32) * width;
-    const y = height * baseline + Math.sin(step * 0.25 + phase) * height * amplitude + Math.sin(step * 0.09 + phase) * height * amplitude * 0.45;
-    context.lineTo(x, y);
-  }
-  context.lineTo(width, height);
-  context.closePath();
-  context.fillStyle = color;
-  context.fill();
-}

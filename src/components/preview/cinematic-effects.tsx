@@ -93,16 +93,92 @@ export function useSceneClock() {
 /* ------------------------------------------------------------------------- */
 
 /**
- * Ceiling-mounted projector hung over the front third of the room, so the
- * beam fans down to the screen in front of most seats (reference phone 3).
+ * Ceiling-hung projector just above and in front of the screen, so from
+ * almost every seat it sits above the picture with its light fanning out
+ * through the haze (reference phone 3 composition; stylised, see master
+ * context section 9).
  */
 export function getProjectorLens(auditorium: Auditorium, bounds: RoomBounds) {
-  const z = THREE.MathUtils.clamp(
-    Math.max(auditorium.room.firstRowDistanceM + 1.5, bounds.depthM * 0.36),
-    3,
-    bounds.depthM - 1.5,
+  const screenTop = auditorium.screen.bottomHeightM + auditorium.screen.heightM;
+  const z = THREE.MathUtils.clamp(auditorium.room.firstRowDistanceM * 0.55, 2.2, 5);
+  const y = Math.min(bounds.heightM - 0.55, screenTop + 1.5);
+  return new THREE.Vector3(0, y, z);
+}
+
+const raysVertex = /* glsl */ `
+  varying vec2 vUv;
+  varying float vFacing;
+  void main() {
+    vUv = uv;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vFacing = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz)));
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+
+const raysFragment = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uIntensity;
+  uniform float uFlicker;
+  varying vec2 vUv;
+  varying float vFacing;
+  void main() {
+    float t = vUv.y;
+    float a = vUv.x * 6.28318;
+    float streak = 0.55 + 0.45 * pow(abs(sin(a * 7.0 + sin(a * 19.0) * 1.2)), 2.0);
+    float along = pow(1.0 - t, 2.2) * smoothstep(0.0, 0.03, t);
+    float facing = smoothstep(0.0, 0.55, vFacing);
+    float alpha = uIntensity * along * streak * facing * uFlicker;
+    gl_FragColor = vec4(uColor * alpha, alpha);
+  }
+`;
+
+/**
+ * Light scattering from the lens through the haze: an open additive cone with
+ * soft streaks, opening up and back towards the audience (the bright fan
+ * above the projector in the reference).
+ */
+function LensRays({ lens, ceilingY, flicker }: { lens: THREE.Vector3; ceilingY: number; flicker: { value: number } }) {
+  const { geometry, quaternion } = useMemo(() => {
+    const direction = new THREE.Vector3(0, 0.92, 0.38).normalize();
+    const length = Math.max(5, (ceilingY - lens.y) / direction.y + 3);
+    const cone = new THREE.CylinderGeometry(length * 0.62, 0.04, length, 64, 8, true);
+    cone.translate(0, length / 2, 0);
+    return {
+      geometry: cone,
+      quaternion: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction),
+    };
+  }, [ceilingY, lens.y]);
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: raysVertex,
+        fragmentShader: raysFragment,
+        uniforms: {
+          uColor: { value: new THREE.Color("#c6dfea") },
+          uIntensity: { value: 0.7 },
+          uFlicker: flicker,
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        fog: false,
+        toneMapped: false,
+      }),
+    [flicker],
   );
-  return new THREE.Vector3(0, bounds.heightM - 0.75, z);
+  useEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
+  return (
+    <mesh
+      geometry={geometry}
+      material={material}
+      position={lens}
+      quaternion={quaternion}
+      renderOrder={3}
+      frustumCulled={false}
+    />
+  );
 }
 
 let lensGlowTexture: THREE.CanvasTexture | null = null;
@@ -296,6 +372,7 @@ export function ProjectorBeam({
   return (
     <group>
       <mesh geometry={geometry} material={material} renderOrder={2} frustumCulled={false} />
+      <LensRays lens={lens} ceilingY={bounds.heightM} flicker={material.uniforms.uFlicker} />
       {/* Ceiling mount, housing, and a lens glow visible from the seats behind. */}
       <mesh position={[lens.x, (lens.y + bounds.heightM) / 2 + 0.1, lens.z + 0.25]}>
         <boxGeometry args={[0.05, bounds.heightM - lens.y, 0.05]} />
@@ -475,7 +552,19 @@ export function Audience({
     return { head: new THREE.SphereGeometry(0.105, 14, 10), body };
   }, []);
   const material = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#07090a", roughness: 0.82, metalness: 0 }),
+    () => {
+      const silhouette = new THREE.MeshStandardMaterial({ color: "#07090a", roughness: 0.82, metalness: 0 });
+      // Cool rim light from the screen haze so heads read against the room.
+      silhouette.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <dithering_fragment>",
+          `float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.6);
+          gl_FragColor.rgb += vec3(0.42, 0.56, 0.64) * rim * 0.32;
+          #include <dithering_fragment>`,
+        );
+      };
+      return silhouette;
+    },
     [],
   );
 
@@ -538,9 +627,10 @@ const glowFragment = /* glsl */ `
   void main() {
     vec2 p = (vUv - 0.5) * 2.0;
     // Rounded-rectangle distance so the halo hugs the screen shape.
-    vec2 q = max(abs(p) - uInner, 0.0) / max(1.0 - uInner, vec2(0.001));
+    vec2 inner = uInner * 0.72;
+    vec2 q = max(abs(p) - inner, 0.0) / max(1.0 - inner, vec2(0.001));
     float d = length(q);
-    float glow = pow(clamp(1.0 - d, 0.0, 1.0), 1.6);
+    float glow = pow(clamp(1.0 - d, 0.0, 1.0), 2.4);
     float alpha = glow * uIntensity;
     gl_FragColor = vec4(uColor * alpha, alpha);
   }
@@ -607,11 +697,11 @@ export function ScreenGlow({ auditorium, centerY }: { auditorium: Auditorium; ce
   return (
     <group>
       <GlowPlane
-        width={widthM + 12}
-        height={heightM + 8}
+        width={widthM + 22}
+        height={heightM + 14}
         innerWidth={widthM}
         innerHeight={heightM}
-        intensity={0.9}
+        intensity={1.05}
         position={[0, centerY, -0.05]}
         renderOrder={1}
       />

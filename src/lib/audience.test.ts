@@ -41,12 +41,14 @@ test("hashUnit is deterministic and within [0, 1)", () => {
   }
 });
 
-test("audience keeps the selected seat, neighbours and seat in front clear", () => {
+test("audience keeps two seats either side and the seats ahead clear", () => {
   const auditorium = fixture();
   const seats = auditorium.seatMap.rows.flatMap((row) => row.cells.flatMap((cell) => (cell.type === "seat" ? [cell.seat] : [])));
   const selected = seats.find((seat) => seat.id === "F5")!;
   const occupied = new Set(getAudienceSeats(auditorium, selected, "all").map((seat) => seat.id));
-  for (const id of ["F5", "F4", "F6", "E5"]) assert.ok(!occupied.has(id), `${id} should stay empty`);
+  for (const id of ["F3", "F4", "F5", "F6", "F7", "E3", "E4", "E5", "E6", "E7"]) {
+    assert.ok(!occupied.has(id), `${id} should stay empty`);
+  }
   const ratio = occupied.size / seats.length;
   assert.ok(Math.abs(ratio - AUDIENCE_OCCUPANCY) < 0.12, `occupancy ${ratio.toFixed(2)} near ${AUDIENCE_OCCUPANCY}`);
 });

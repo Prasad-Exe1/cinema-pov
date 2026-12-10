@@ -6,7 +6,11 @@ export const HAZE_VIDEO_PATHS = {
   landscape: "/media/overlays/haze-169.mp4",
 } as const;
 
+/** Still shown on the 3D screen when present (cover-fit, never stretched). */
+export const SCREEN_POSTER_PATH = "/media/reels/poster-leviathan.jpg";
+
 export type OverlayMedia = {
   hazePortrait?: string;
   hazeLandscape?: string;
+  screenPoster?: string;
 };

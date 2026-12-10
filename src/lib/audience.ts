@@ -14,10 +14,13 @@ export function hashUnit(value: string) {
 
 export const AUDIENCE_OCCUPANCY = 0.35;
 
+/** Seats on each side of the selected seat that always stay empty. */
+export const AUDIENCE_CLEARANCE_SEATS = 2;
+
 /**
  * Seats that get a silhouette: ~35 % of non-selected available seats, chosen
- * by hash of seat id. The selected seat, its two neighbours and the seat
- * directly in front are always kept empty so the view is never blocked.
+ * by hash of seat id. Nobody sits within 2 seats of the selected seat, in its
+ * own row or in the row directly ahead, so the view is never blocked.
  */
 export function getAudienceSeats(
   auditorium: Auditorium,
@@ -25,19 +28,20 @@ export function getAudienceSeats(
   mode: QualitySettings["audience"],
 ) {
   const seats = getAllSeats(auditorium);
-  const sameRow = seats
-    .filter((seat) => seat.rowIndex === selected.rowIndex)
-    .sort((a, b) => a.xM - b.xM);
-  const position = sameRow.findIndex((seat) => seat.id === selected.id);
   const keepClear = new Set<string>([selected.id]);
-  if (position > 0) keepClear.add(sameRow[position - 1].id);
-  if (position >= 0 && position < sameRow.length - 1) keepClear.add(sameRow[position + 1].id);
-  const rowAhead = seats.filter((seat) => seat.rowIndex === selected.rowIndex - 1);
-  if (rowAhead.length) {
-    const inFront = rowAhead.reduce((best, seat) =>
-      Math.abs(seat.xM - selected.xM) < Math.abs(best.xM - selected.xM) ? seat : best,
+  for (const rowIndex of [selected.rowIndex, selected.rowIndex - 1]) {
+    const row = seats.filter((seat) => seat.rowIndex === rowIndex).sort((a, b) => a.xM - b.xM);
+    if (!row.length) continue;
+    // Nearest seat to the selected x in that row is the anchor.
+    const anchor = row.reduce(
+      (best, seat, index) =>
+        Math.abs(seat.xM - selected.xM) < Math.abs(row[best].xM - selected.xM) ? index : best,
+      0,
     );
-    keepClear.add(inFront.id);
+    for (let offset = -AUDIENCE_CLEARANCE_SEATS; offset <= AUDIENCE_CLEARANCE_SEATS; offset += 1) {
+      const seat = row[anchor + offset];
+      if (seat) keepClear.add(seat.id);
+    }
   }
 
   return seats.filter((seat) => {

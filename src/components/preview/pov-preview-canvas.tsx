@@ -49,6 +49,7 @@ export function PovPreviewCanvas({
             active={active}
             resetViewToken={resetViewToken}
             onTransitionComplete={onTransitionComplete}
+            screenPoster={media.screenPoster}
           />
         </Suspense>
       </CanvasErrorBoundary>
@@ -72,7 +73,7 @@ function CanvasLoading() {
         <div className="relative h-px w-32 bg-line">
           <span className="absolute inset-y-0 left-0 w-10 animate-shimmer bg-accent/60" />
         </div>
-        <p className="mt-4 font-mono text-[8px] uppercase tracking-[0.18em] text-faint">
+        <p className="mt-4 text-[12px] text-faint">
           Entering auditorium
         </p>
       </div>
