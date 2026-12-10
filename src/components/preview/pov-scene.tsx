@@ -23,6 +23,7 @@ import {
 } from "@/lib/quality";
 import {
   Audience,
+  CeilingLights,
   DustMotes,
   ProjectorBeam,
   SceneClockContext,
@@ -74,6 +75,7 @@ export default function PovScene({
       <color attach="background" args={["#030506"]} />
       <fog attach="fog" args={["#030506", 20, 62]} />
       <InitialRender />
+      <ResponsiveLens />
       <QualityProbe />
       <SceneDebugHook tier={tier} />
       <CameraController
@@ -107,6 +109,34 @@ function withQaOverrides(settings: QualitySettings): QualitySettings {
     // storage unavailable
   }
   return settings;
+}
+
+/**
+ * The fixed 58° lens applies to the narrower viewport axis. Three's `fov` is
+ * vertical, so in portrait it is widened until the horizontal field is 58°;
+ * otherwise a phone would only see ~28° across and lose the room around the
+ * screen. Camera position/orientation (the pose invariant) is unchanged.
+ */
+function applyFov(camera: THREE.PerspectiveCamera, fov: number) {
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+}
+
+function ResponsiveLens() {
+  const camera = useThree((state) => state.camera);
+  const size = useThree((state) => state.size);
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    if (!(camera instanceof THREE.PerspectiveCamera) || size.height === 0) return;
+    const aspect = size.width / size.height;
+    const vertical =
+      aspect >= 1
+        ? PREVIEW_CAMERA_FOV
+        : THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(PREVIEW_CAMERA_FOV / 2)) / aspect));
+    applyFov(camera, vertical);
+    invalidate();
+  }, [camera, invalidate, size.height, size.width]);
+  return null;
 }
 
 function SceneClockProvider({ active, children }: { active: boolean; children: React.ReactNode }) {
@@ -482,6 +512,7 @@ function AuditoriumWorld({ auditorium, selectedSeat, settings }: { auditorium: A
       <ProjectorBeam auditorium={auditorium} bounds={bounds} settings={settings} />
       <DustMotes auditorium={auditorium} bounds={bounds} count={settings.dustMotes} />
       <AcousticPanels bounds={bounds} />
+      <CeilingLights bounds={bounds} />
       <RoomLighting centerY={centerY} depthM={bounds.depthM} screenHeightM={auditorium.screen.heightM} />
     </group>
   );
@@ -624,7 +655,7 @@ function CinemaSeats({ auditorium, selectedSeatId, sheen }: { auditorium: Audito
       upholstery.set(
         chair.id === selectedSeatId
           ? "#e8692a"
-          : chair.category === "recliner" ? "#4f0a10" : chair.category === "premium" ? "#6a0d15" : "#620c13",
+          : chair.category === "recliner" ? "#33060a" : chair.category === "premium" ? "#45080d" : "#3d070c",
       );
 
       dummy.rotation.set(-0.06, 0, 0);
@@ -698,7 +729,7 @@ function CinemaSeats({ auditorium, selectedSeatId, sheen }: { auditorium: Audito
  */
 function VelvetMaterial({ sheen, roughness }: { sheen: boolean; roughness: number }) {
   return sheen ? (
-    <meshPhysicalMaterial roughness={roughness} metalness={0} sheen={1} sheenRoughness={0.42} sheenColor="#d0656c" />
+    <meshPhysicalMaterial roughness={roughness} metalness={0} sheen={1} sheenRoughness={0.42} sheenColor="#8f3f46" />
   ) : (
     <meshStandardMaterial roughness={roughness} metalness={0.02} />
   );
@@ -744,7 +775,7 @@ function ProjectionScreen({ auditorium, centerY }: { auditorium: Auditorium; cen
   useEffect(() => () => { geometry.dispose(); projection.texture.dispose(); }, [geometry, projection]);
   return (
     <group position={[0, centerY, 0]}>
-      <mesh position={[0, 0, -0.06]}><planeGeometry args={[auditorium.screen.widthM + 0.48, auditorium.screen.heightM + 0.48]} /><meshStandardMaterial color="#020202" roughness={1} /></mesh>
+      <mesh position={[0, 0, -0.06]}><planeGeometry args={[auditorium.screen.widthM + 0.2, auditorium.screen.heightM + 0.2]} /><meshBasicMaterial color="#010101" /></mesh>
       <mesh geometry={geometry}><meshBasicMaterial map={projection.texture} toneMapped={false} fog={false} side={THREE.DoubleSide} /></mesh>
     </group>
   );
@@ -789,7 +820,7 @@ function RoomLighting({ centerY, depthM, screenHeightM }: { centerY: number; dep
       <ambientLight intensity={0.16} />
       {/* Dim warm house light: keeps the velvet readable during the overhead
           dive without competing with the cool screen light. */}
-      <pointLight position={[0, 7.5, depthM * 0.5]} intensity={16} distance={28} decay={1.7} color="#ffc9a3" />
+      <pointLight position={[0, 7.5, depthM * 0.5]} intensity={9} distance={28} decay={1.7} color="#ffc9a3" />
       <hemisphereLight args={["#6f8c98", "#020303", 0.26]} />
       {/* Screen spill: lowered and pushed out so it rims the front rows'
           headrests and the audience silhouettes with cool light. */}
@@ -820,14 +851,15 @@ function createProjectionTexture(ratio: number) {
   }
 
   const sky = backgroundContext.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, "#52717d");
-  sky.addColorStop(0.48, "#bdd0d6");
-  sky.addColorStop(1, "#455c64");
+  // Bright, slightly blown-out projection like the reference frame.
+  sky.addColorStop(0, "#9fc2d0");
+  sky.addColorStop(0.5, "#f2f8fa");
+  sky.addColorStop(1, "#86a3ae");
   backgroundContext.fillStyle = sky;
   backgroundContext.fillRect(0, 0, width, height);
-  drawDune(backgroundContext, width, height, 0.58, 0.11, "#66808a", 0.4);
-  drawDune(backgroundContext, width, height, 0.69, 0.17, "#415860", 1.6);
-  drawDune(backgroundContext, width, height, 0.82, 0.12, "#26363c", 2.4);
+  drawDune(backgroundContext, width, height, 0.58, 0.11, "#88a3ad", 0.4);
+  drawDune(backgroundContext, width, height, 0.69, 0.17, "#5a737c", 1.6);
+  drawDune(backgroundContext, width, height, 0.82, 0.12, "#34474e", 2.4);
 
   const update = (timeSeconds: number) => {
     context.clearRect(0, 0, width, height);

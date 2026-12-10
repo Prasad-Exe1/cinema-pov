@@ -92,8 +92,40 @@ export function useSceneClock() {
 /* Projector beam                                                              */
 /* ------------------------------------------------------------------------- */
 
+/**
+ * Ceiling-mounted projector hung over the front third of the room, so the
+ * beam fans down to the screen in front of most seats (reference phone 3).
+ */
 export function getProjectorLens(auditorium: Auditorium, bounds: RoomBounds) {
-  return new THREE.Vector3(0, bounds.heightM - 1.05, bounds.depthM - 0.45);
+  const z = THREE.MathUtils.clamp(
+    Math.max(auditorium.room.firstRowDistanceM + 1.5, bounds.depthM * 0.36),
+    3,
+    bounds.depthM - 1.5,
+  );
+  return new THREE.Vector3(0, bounds.heightM - 0.75, z);
+}
+
+let lensGlowTexture: THREE.CanvasTexture | null = null;
+
+function getLensGlowTexture() {
+  if (lensGlowTexture) return lensGlowTexture;
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (context) {
+    const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    gradient.addColorStop(0, "rgba(255,255,255,1)");
+    gradient.addColorStop(0.12, "rgba(220,238,246,0.85)");
+    gradient.addColorStop(0.4, "rgba(150,190,210,0.22)");
+    gradient.addColorStop(1, "rgba(0,0,0,0)");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size, size);
+  }
+  lensGlowTexture = new THREE.CanvasTexture(canvas);
+  lensGlowTexture.colorSpace = THREE.SRGBColorSpace;
+  return lensGlowTexture;
 }
 
 function screenCorners(auditorium: Auditorium, inset = 0.985) {
@@ -171,6 +203,7 @@ function createBeamGeometry(lens: THREE.Vector3, auditorium: Auditorium) {
   geometry.setAttribute("aT", new THREE.Float32BufferAttribute(tValues, 1));
   geometry.setAttribute("aU", new THREE.Float32BufferAttribute(uValues, 1));
   geometry.setIndex(indices);
+  geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   return geometry;
 }
@@ -180,10 +213,15 @@ const beamVertex = /* glsl */ `
   attribute float aU;
   varying float vT;
   varying float vU;
+  varying float vFacing;
   void main() {
     vT = aT;
     vU = aU;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vec3 n = normalize(normalMatrix * normal);
+    // Faces seen edge-on would collapse into bright lines; fade them out.
+    vFacing = abs(dot(n, normalize(-mv.xyz)));
+    gl_Position = projectionMatrix * mv;
   }
 `;
 
@@ -193,18 +231,20 @@ const beamFragment = /* glsl */ `
   uniform float uFlicker;
   varying float vT;
   varying float vU;
+  varying float vFacing;
   void main() {
-    float edge = smoothstep(0.0, 0.32, vU) * smoothstep(1.0, 0.68, vU);
-    float lensGlow = mix(1.0, 0.38, pow(vT, 0.85));
+    float edge = pow(sin(3.14159 * vU), 2.0);
+    float lensGlow = mix(1.6, 0.3, pow(vT, 0.55));
     float nearLens = smoothstep(0.0, 0.035, vT);
     float atScreen = 1.0 - smoothstep(0.93, 1.0, vT) * 0.6;
-    float alpha = uIntensity * edge * lensGlow * nearLens * atScreen * uFlicker;
+    float facing = smoothstep(0.2, 0.75, vFacing);
+    float alpha = uIntensity * edge * lensGlow * nearLens * atScreen * facing * uFlicker;
     gl_FragColor = vec4(uColor * alpha, alpha);
   }
 `;
 
 /**
- * Projector housing on the rear wall plus an additive light cone to the
+ * Ceiling-hung projector housing with a hot lens glow plus an additive light cone to the
  * screen. Flicker ±3 % on high/medium; static on low.
  */
 export function ProjectorBeam({
@@ -226,7 +266,7 @@ export function ProjectorBeam({
         fragmentShader: beamFragment,
         uniforms: {
           uColor: { value: new THREE.Color("#bcd6e2") },
-          uIntensity: { value: 0.2 },
+          uIntensity: { value: 0.42 },
           uFlicker: { value: 1 },
         },
         transparent: true,
@@ -256,11 +296,25 @@ export function ProjectorBeam({
   return (
     <group>
       <mesh geometry={geometry} material={material} renderOrder={2} frustumCulled={false} />
-      {/* Housing and a hot lens disc on the rear wall. */}
-      <mesh position={[lens.x, lens.y + 0.02, lens.z + 0.28]}>
-        <boxGeometry args={[0.62, 0.34, 0.5]} />
-        <meshStandardMaterial color="#121516" roughness={0.6} metalness={0.3} />
+      {/* Ceiling mount, housing, and a lens glow visible from the seats behind. */}
+      <mesh position={[lens.x, (lens.y + bounds.heightM) / 2 + 0.1, lens.z + 0.25]}>
+        <boxGeometry args={[0.05, bounds.heightM - lens.y, 0.05]} />
+        <meshStandardMaterial color="#0c0e0f" roughness={0.7} />
       </mesh>
+      <mesh position={[lens.x, lens.y + 0.06, lens.z + 0.3]}>
+        <boxGeometry args={[0.66, 0.3, 0.56]} />
+        <meshStandardMaterial color="#1a1e20" roughness={0.55} metalness={0.35} />
+      </mesh>
+      <sprite position={[lens.x, lens.y, lens.z - 0.02]} scale={[2.6, 2.6, 1]} renderOrder={4}>
+        <spriteMaterial
+          map={getLensGlowTexture()}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          transparent
+          toneMapped={false}
+          fog={false}
+        />
+      </sprite>
       <mesh position={[lens.x, lens.y, lens.z + 0.02]} rotation-y={Math.PI}>
         <circleGeometry args={[0.07, 20]} />
         <meshBasicMaterial color="#e6f3f8" toneMapped={false} fog={false} />
@@ -312,7 +366,7 @@ const moteFragment = /* glsl */ `
   void main() {
     float d = length(gl_PointCoord - 0.5);
     float disc = smoothstep(0.5, 0.0, d);
-    float alpha = disc * vAlpha * 0.85;
+    float alpha = disc * vAlpha * 0.5;
     gl_FragColor = vec4(uColor * alpha, alpha);
   }
 `;
@@ -367,7 +421,7 @@ export function DustMotes({
         fragmentShader: moteFragment,
         uniforms: {
           uTime: clock.time,
-          uSize: { value: 70 },
+          uSize: { value: 34 },
           uPixelRatio: { value: 1 },
           uColor: { value: new THREE.Color("#d8e9f0") },
         },
@@ -486,7 +540,7 @@ const glowFragment = /* glsl */ `
     // Rounded-rectangle distance so the halo hugs the screen shape.
     vec2 q = max(abs(p) - uInner, 0.0) / max(1.0 - uInner, vec2(0.001));
     float d = length(q);
-    float glow = pow(clamp(1.0 - d, 0.0, 1.0), 2.4);
+    float glow = pow(clamp(1.0 - d, 0.0, 1.0), 1.6);
     float alpha = glow * uIntensity;
     gl_FragColor = vec4(uColor * alpha, alpha);
   }
@@ -500,20 +554,32 @@ const glowVertex = /* glsl */ `
   }
 `;
 
-/** Additive radial halo just behind the screen surface. */
-export function ScreenGlow({ auditorium, centerY }: { auditorium: Auditorium; centerY: number }) {
-  const { widthM, heightM } = auditorium.screen;
-  const glowWidth = widthM + 7;
-  const glowHeight = heightM + 5;
+function GlowPlane({
+  width,
+  height,
+  innerWidth,
+  innerHeight,
+  intensity,
+  position,
+  renderOrder,
+}: {
+  width: number;
+  height: number;
+  innerWidth: number;
+  innerHeight: number;
+  intensity: number;
+  position: [number, number, number];
+  renderOrder: number;
+}) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
         vertexShader: glowVertex,
         fragmentShader: glowFragment,
         uniforms: {
-          uColor: { value: new THREE.Color("#a9c6d3") },
-          uIntensity: { value: 0.5 },
-          uInner: { value: new THREE.Vector2(widthM / glowWidth, heightM / glowHeight) },
+          uColor: { value: new THREE.Color("#b4d0dc") },
+          uIntensity: { value: intensity },
+          uInner: { value: new THREE.Vector2(innerWidth / width, innerHeight / height) },
         },
         transparent: true,
         depthWrite: false,
@@ -521,12 +587,81 @@ export function ScreenGlow({ auditorium, centerY }: { auditorium: Auditorium; ce
         fog: false,
         toneMapped: false,
       }),
-    [glowHeight, glowWidth, heightM, widthM],
+    [height, innerHeight, innerWidth, intensity, width],
   );
   useEffect(() => () => material.dispose(), [material]);
   return (
-    <mesh position={[0, centerY, -0.07]} material={material} renderOrder={1}>
-      <planeGeometry args={[glowWidth, glowHeight]} />
+    <mesh position={position} material={material} renderOrder={renderOrder}>
+      <planeGeometry args={[width, height]} />
     </mesh>
+  );
+}
+
+/**
+ * Screen glow in two additive layers: a wide halo just behind the screen
+ * (in front of the masking frame), and a faint haze bloom in front of it that
+ * softens the screen edges the way projector light scatters in a hazy room.
+ */
+export function ScreenGlow({ auditorium, centerY }: { auditorium: Auditorium; centerY: number }) {
+  const { widthM, heightM } = auditorium.screen;
+  return (
+    <group>
+      <GlowPlane
+        width={widthM + 12}
+        height={heightM + 8}
+        innerWidth={widthM}
+        innerHeight={heightM}
+        intensity={0.9}
+        position={[0, centerY, -0.05]}
+        renderOrder={1}
+      />
+      <GlowPlane
+        width={widthM + 6}
+        height={heightM + 4.5}
+        innerWidth={widthM * 0.7}
+        innerHeight={heightM * 0.6}
+        intensity={0.2}
+        position={[0, centerY, 1.4]}
+        renderOrder={5}
+      />
+    </group>
+  );
+}
+
+/* ------------------------------------------------------------------------- */
+/* Ceiling downlights                                                          */
+/* ------------------------------------------------------------------------- */
+
+const CEILING_COLUMNS = [-0.3, 0.3];
+const CEILING_ROWS = 4;
+
+/** Dim recessed ceiling lights (one instanced mesh), as in the reference. */
+export function CeilingLights({ bounds }: { bounds: RoomBounds }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const { invalidate } = useThree();
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    let index = 0;
+    for (let row = 0; row < CEILING_ROWS; row += 1) {
+      const z = 2.5 + row * ((bounds.depthM - 5) / (CEILING_ROWS - 1));
+      for (const column of CEILING_COLUMNS) {
+        dummy.position.set(column * bounds.widthM, bounds.heightM - 0.02, z);
+        dummy.rotation.set(Math.PI / 2, 0, 0);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(index, dummy.matrix);
+        index += 1;
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    invalidate();
+  }, [bounds, invalidate]);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, CEILING_ROWS * CEILING_COLUMNS.length]}>
+      <circleGeometry args={[0.09, 16]} />
+      <meshBasicMaterial color="#7f98a3" side={THREE.DoubleSide} toneMapped={false} />
+    </instancedMesh>
   );
 }
