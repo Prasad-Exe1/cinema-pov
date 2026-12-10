@@ -31,13 +31,10 @@ export function CompareSeatPanel({
       className="rounded-t-2xl border-t border-line bg-surface px-4 pb-5 pt-3 sm:px-5 lg:rounded-b-2xl lg:border-x lg:border-b lg:border-t-0"
       aria-label="Seat comparison"
     >
-      <div className="mx-auto mb-4 h-1 w-9 rounded-full bg-line-strong lg:hidden" />
-
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="eyebrow">Sightline comparison</p>
-          <h2 className="mt-1.5 text-lg font-medium tracking-[-0.025em]">
-            Two seats, one screen
+          <h2 className="text-[20px] font-semibold tracking-[-0.015em]">
+            Seat A vs seat B
           </h2>
         </div>
         <button
@@ -170,7 +167,7 @@ function SlotButton({
         <span
           className={cn(
             "inline-flex size-5 items-center justify-center rounded-full font-mono text-[9px]",
-            active ? "bg-accent text-[#07110a]" : "bg-line text-muted",
+            active ? "bg-accent text-on-accent" : "bg-line text-muted",
           )}
         >
           {label}
@@ -206,7 +203,7 @@ function ComparisonRow({
       )}
     >
       <span className="text-xs text-ink">{a}</span>
-      <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-faint">
+      <span className="text-[12px] text-faint">
         {label}
       </span>
       <span className="text-right text-xs text-ink">{b}</span>

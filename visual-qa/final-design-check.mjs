@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { expandSheet, waitForMap } from "./qa-helpers.mjs";
 
 const baseUrl = process.env.CINEMA_POV_BASE_URL ?? "http://127.0.0.1:3100";
 const auditoriumPath = "/theatres/amb-cinemas-gachibowli/screen-1-dolby";
@@ -132,13 +133,14 @@ await check("staged seat, URL, free-look focus, details, share, Back", async (pa
   await page.getByRole("button", { name: "Rotate Camera" }).click();
   if (await page.locator("canvas").evaluate((canvas) => document.activeElement !== canvas)) throw new Error("Rotate Camera did not focus free-look canvas");
   await page.keyboard.press("ArrowRight");
+  await expandSheet(page);
   await page.getByRole("button", { name: "Reset view" }).first().click();
   await page.getByRole("button", { name: /geometry details/i }).click();
   await page.getByText("Geometry disclosure").waitFor();
   await page.getByRole("button", { name: "Close auditorium information" }).click();
   await page.getByRole("button", { name: "Share View" }).click();
   await page.goBack();
-  await page.getByRole("heading", { name: "Seat map" }).waitFor();
+  await waitForMap(page);
 });
 
 await check("A/B comparison and viewpoint switching", async (page) => {
@@ -156,7 +158,7 @@ await check("reduced motion enters and exits", async (page) => {
   await page.goto(`${baseUrl}${auditoriumPath}`, { waitUntil: "networkidle" });
   await enterPov(page);
   await page.getByRole("button", { name: "Back to seat map" }).click();
-  await page.getByRole("heading", { name: "Seat map" }).waitFor();
+  await waitForMap(page);
 }, { reducedMotion: "reduce" });
 
 await writeFile(resultPath, `${JSON.stringify(results, null, 2)}\n`);

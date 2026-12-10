@@ -31,5 +31,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "(copy 2)"]
+  "exclude": ["node_modules", "(copy 2)", "Old Files for Ref"]
 }

@@ -50,3 +50,5 @@ visual-qa/**/*.webm
 visual-qa/**/*.mp4
 !visual-qa/parity/
 !visual-qa/parity/**
+!visual-qa/cinematic/
+!visual-qa/cinematic/**

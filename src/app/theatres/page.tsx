@@ -46,19 +46,19 @@ export default function TheatresPage() {
 
           <dl className="flex gap-7 text-left sm:text-right">
             <div>
-              <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-faint">
+              <dt className="text-[12px] text-faint">
                 Theatres
               </dt>
               <dd className="mt-1 text-xl text-ink">{theatres.length}</dd>
             </div>
             <div>
-              <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-faint">
+              <dt className="text-[12px] text-faint">
                 Screens
               </dt>
               <dd className="mt-1 text-xl text-ink">{auditoriums.length}</dd>
             </div>
             <div>
-              <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-faint">
+              <dt className="text-[12px] text-faint">
                 Seats
               </dt>
               <dd className="mt-1 text-xl text-ink">{seatCount}</dd>

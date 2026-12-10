@@ -123,7 +123,7 @@ export default async function TheatrePage({
               Pick an auditorium.
             </h2>
           </div>
-          <span className="hidden font-mono text-[9px] uppercase tracking-[0.12em] text-faint sm:block">
+          <span className="hidden text-[12.5px] text-faint sm:block">
             {auditoriums.length} available to explore
           </span>
         </div>

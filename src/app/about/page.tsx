@@ -310,7 +310,7 @@ function Formula({
 }) {
   return (
     <div className="rounded-xl border border-line/80 bg-background/30 p-4">
-      <p className="font-mono text-[8px] uppercase tracking-[0.13em] text-faint">
+      <p className="text-[12px] text-faint">
         {title}
       </p>
       <code className="mt-2 block overflow-x-auto whitespace-nowrap font-mono text-sm text-ink">
@@ -334,7 +334,7 @@ function RoadmapCard({
     <div className="rounded-2xl border border-line bg-surface p-5">
       <div className="flex items-center justify-between">
         <span className="font-mono text-[9px] text-accent/75">{phase}</span>
-        <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-faint">
+        <span className="text-[12px] text-faint">
           Planned
         </span>
       </div>

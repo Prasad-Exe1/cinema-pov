@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { expandSheet, waitForMap } from "./qa-helpers.mjs";
 
 const baseUrl = process.env.CINEMA_POV_BASE_URL ?? "http://127.0.0.1:3100";
 const auditoriumPath = "/theatres/amb-cinemas-gachibowli/screen-1-dolby";
@@ -23,7 +24,7 @@ page.on("console", (message) => {
 page.on("pageerror", (error) => errors.push(error.message));
 
 await page.goto(`${baseUrl}${auditoriumPath}`, { waitUntil: "networkidle" });
-await page.getByRole("heading", { name: "Seat map" }).waitFor();
+await waitForMap(page);
 await page.waitForTimeout(1300);
 await page.getByRole("button", { name: /Row G, seat 10,/ }).click();
 await page.waitForTimeout(100);
@@ -38,7 +39,7 @@ for (const [name, delay] of [["bridge", 260], ["descent", 520], ["arrival", 1250
 await page.getByRole("button", { name: "Back to seat map" }).click();
 await page.waitForTimeout(760);
 await page.screenshot({ path: path.join(outputDir, "reverse.png") });
-await page.getByRole("heading", { name: "Seat map" }).waitFor();
+await waitForMap(page);
 await page.waitForTimeout(250);
 await page.screenshot({ path: path.join(outputDir, "map-restored.png") });
 
@@ -57,16 +58,17 @@ desktopPage.on("console", (message) => {
 });
 desktopPage.on("pageerror", (error) => errors.push(error.message));
 await desktopPage.goto(`${baseUrl}${auditoriumPath}`, { waitUntil: "networkidle" });
-await desktopPage.getByRole("heading", { name: "Seat map" }).waitFor();
+await waitForMap(desktopPage);
 await desktopPage.waitForTimeout(1300);
 await desktopPage.getByRole("button", { name: /Row G, seat 10,/ }).click();
 await desktopPage.getByRole("button", { name: "Experience POV" }).click();
 await desktopPage.getByText("G10 Perspective", { exact: false }).first().waitFor();
 await desktopPage.waitForTimeout(1800);
+await expandSheet(desktopPage);
 await desktopPage.getByRole("button", { name: "Next seat" }).click();
 await desktopPage.waitForTimeout(900);
 await desktopPage.getByRole("button", { name: "Back to seat map" }).click();
-await desktopPage.getByRole("heading", { name: "Seat map" }).waitFor();
+await waitForMap(desktopPage);
 const desktopVideo = desktopPage.video();
 await desktopPage.close();
 await desktopVideo?.saveAs(path.join(outputDir, "desktop-spatial-roundtrip.webm"));

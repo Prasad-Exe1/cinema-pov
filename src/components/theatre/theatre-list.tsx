@@ -16,6 +16,7 @@ export function TheatreList({ limit }: { limit?: number }) {
             key={theatre.id}
             theatre={theatre}
             auditoriumCount={auditoriums.length}
+            geometryStatus={auditoriums[0]?.geometryStatus}
           />
         );
       })}

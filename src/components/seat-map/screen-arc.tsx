@@ -1,40 +1,37 @@
-"use client";
-
+/**
+ * Thin glowing white-blue screen arc (nearly full width) with "SCREEN" under
+ * it, inside a soft blue-white glow that fades to black.
+ */
 export function ScreenArc({ widthM }: { widthM: number }) {
   return (
-    <div className="relative mx-auto h-20 w-full max-w-2xl">
-      {/* Soft spill of light falling from the screen onto the first rows. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-[6%] top-3 h-24 rounded-[50%] bg-[radial-gradient(ellipse_at_top,rgba(229,236,238,0.13),transparent_70%)]"
-      />
+    <div className="relative mx-auto h-[44px] w-full shrink-0" aria-hidden="false">
+      <div aria-hidden="true" className="screen-glow pointer-events-none absolute inset-x-[6%] top-[2px] h-[120px]" />
       <svg
-        viewBox="0 0 600 48"
+        viewBox="0 0 334 26"
         preserveAspectRatio="none"
         aria-hidden="true"
-        className="screen-arc-glow absolute inset-x-0 top-1 h-9 w-full overflow-visible"
+        data-screen-arc=""
+        className="absolute left-[28px] right-[28px] top-0 h-[26px] w-[calc(100%-56px)] overflow-visible"
       >
         <defs>
-          <linearGradient id="screen-arc-gradient" x1="0" y1="0" x2="1" y2="0">
-            <stop stopColor="#E5ECEE" stopOpacity="0" />
-            <stop offset="0.18" stopColor="#F4F7F7" stopOpacity="0.9" />
-            <stop offset="0.82" stopColor="#F4F7F7" stopOpacity="0.9" />
-            <stop offset="1" stopColor="#E5ECEE" stopOpacity="0" />
+          <linearGradient id="screen-arc-stroke" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="var(--color-screen-edge)" stopOpacity="0.85" />
+            <stop offset="0.5" stopColor="var(--color-screen)" />
+            <stop offset="1" stopColor="var(--color-screen-edge)" stopOpacity="0.85" />
           </linearGradient>
+          <filter id="screen-arc-bloom" x="-10%" y="-200%" width="120%" height="500%">
+            <feGaussianBlur stdDeviation="3.2" />
+          </filter>
         </defs>
-        <path
-          d="M2 46C110 8 214 2 300 2C386 2 490 8 598 46"
-          stroke="url(#screen-arc-gradient)"
-          strokeWidth="2"
-          fill="none"
-        />
+        <path d="M1.5 24.5Q167 -13 332.5 24.5" stroke="#bfe0f0" strokeOpacity="0.55" strokeWidth="6" fill="none" filter="url(#screen-arc-bloom)" />
+        <path d="M1.5 24.5Q167 -13 332.5 24.5" stroke="url(#screen-arc-stroke)" strokeWidth="3.4" strokeLinecap="round" fill="none" />
       </svg>
-      <div className="absolute inset-x-0 top-12 flex flex-col items-center">
-        <span className="text-[9px] font-medium uppercase tracking-[0.42em] text-faint">
-          Screen
+      <p className="absolute inset-x-0 top-[19px] flex justify-center">
+        <span data-sightline-origin="" className="text-[15px] font-medium leading-5 tracking-[0.02em] text-screen">
+          SCREEN
         </span>
-        <span className="sr-only">{widthM.toFixed(1)} metres wide</span>
-      </div>
+        <span className="sr-only">, {widthM.toFixed(1)} metres wide</span>
+      </p>
     </div>
   );
 }
