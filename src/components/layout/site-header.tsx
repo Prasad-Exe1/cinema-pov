@@ -24,14 +24,14 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.055] bg-[#050607]/96">
-      <div className="page-container grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-3">
+      <div className="page-container grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-3">
         <div className="flex items-center">
           <span className="hidden items-center gap-2 font-mono text-[8px] uppercase tracking-[0.15em] text-faint sm:inline-flex">
             <span className="size-1 rounded-full bg-accent" /> Hyderabad
           </span>
         </div>
 
-        <Link href="/" aria-label="Cinema POV home" className="rounded-md px-2 py-1 text-[15px] font-medium italic tracking-[-0.03em] text-ink focus-visible:outline-offset-4" onClick={() => setOpen(false)}>
+        <Link href="/" aria-label="Cinema POV home" className="rounded-md px-2 py-1 text-[20px] font-medium italic tracking-[-0.03em] text-ink focus-visible:outline-offset-4" onClick={() => setOpen(false)}>
           Cinema POV
         </Link>
 

@@ -77,7 +77,7 @@ export function HeroVisual() {
                       key={seatIndex}
                       className={
                         isSelected
-                          ? "relative h-3.5 w-[5.5%] rounded-[2px] bg-accent shadow-[0_0_14px_rgba(167,217,182,0.65)]"
+                          ? "relative h-3.5 w-[5.5%] rounded-[2px] bg-accent shadow-[0_0_14px_rgba(240,111,44,0.6)]"
                           : "h-2.5 w-[5%] rounded-[2px] border border-white/[0.055] bg-[#262b28]"
                       }
                     >

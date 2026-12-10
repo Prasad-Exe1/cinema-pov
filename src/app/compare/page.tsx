@@ -261,7 +261,7 @@ function ExampleSeatPanel({
   return (
     <div className="bg-[#090b0a] p-3">
       <div className="flex items-center justify-between">
-        <span className="inline-flex size-5 items-center justify-center rounded-full bg-accent font-mono text-[8px] text-[#07110a]">
+        <span className="inline-flex size-5 items-center justify-center rounded-full bg-accent font-mono text-[8px] text-on-accent">
           {label}
         </span>
         <span className="font-mono text-[9px] text-muted">{metrics.seat.id}</span>

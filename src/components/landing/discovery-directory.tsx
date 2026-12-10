@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, MapPin, Search, X } from "lucide-react";
+import { ArrowRight, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { GeometryConfidenceBadge } from "@/components/theatre/geometry-confidence-badge";
+import { GeometryPill } from "@/components/theatre/geometry-confidence-badge";
 import type { Auditorium, Theatre } from "@/types/cinema";
 
 type DiscoveryItem = {
@@ -31,15 +31,15 @@ export function DiscoveryDirectory({
 
   return (
     <div className="mt-8">
-      <label className="metal-surface group flex h-12 items-center gap-3 rounded-full px-4 transition-colors focus-within:border-white/20 sm:h-13">
-        <Search className="size-4 shrink-0 text-metal-light" aria-hidden="true" />
+      <label className="metal-field group flex h-[52px] items-center gap-3 rounded-full px-4 transition-colors focus-within:border-white/35">
+        <Search className="size-[18px] shrink-0 text-ink/80" aria-hidden="true" />
         <span className="sr-only">Search Hyderabad theatres</span>
         <input
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search Hyderabad theatres... (e.g. Prasads)"
-          className="min-w-0 flex-1 bg-transparent text-[12px] text-ink outline-none placeholder:text-faint sm:text-[13px]"
+          placeholder="Search Hyderabad theatres… (e.g. Prasads)"
+          className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink/70"
         />
         {query ? (
           <button type="button" onClick={() => setQuery("")} className="-mr-1 inline-flex size-8 items-center justify-center rounded-full text-faint hover:bg-white/5 hover:text-ink" aria-label="Clear theatre search">
@@ -52,20 +52,14 @@ export function DiscoveryDirectory({
         {visible.map(({ theatre, auditorium }) => {
           const href = auditorium ? `/theatres/${theatre.slug}/${auditorium.slug}` : `/theatres/${theatre.slug}`;
           return (
-            <Link key={theatre.id} href={href} className="metal-surface group flex min-h-[74px] items-center justify-between gap-4 rounded-[18px] px-4 py-3.5 transition-transform hover:-translate-y-px hover:border-white/15 active:translate-y-0">
-              <span className="min-w-0">
-                <span className="flex items-center gap-2">
-                  <span className="truncate text-[14px] font-medium tracking-[-0.02em] text-ink sm:text-[15px]">{theatre.name}</span>
-                  {auditorium ? <GeometryConfidenceBadge status={auditorium.geometryStatus} compact className="shrink-0 border-accent/25 bg-accent/[0.06] text-accent" /> : null}
-                </span>
-                <span className="mt-1.5 flex items-center gap-1.5 truncate text-[10px] text-faint">
-                  <MapPin className="size-3 shrink-0" aria-hidden="true" />
-                  {theatre.area}{auditorium ? ` · ${auditorium.name} · ${auditorium.formatLabel}` : ""}
-                </span>
-              </span>
-              <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-white/8 bg-black/15 text-metal-light transition-colors group-hover:border-white/16 group-hover:text-ink">
-                <ArrowRight className="size-3.5" aria-hidden="true" />
-              </span>
+            <Link
+              key={theatre.id}
+              href={href}
+              className="metal-surface glass group flex min-h-[96px] flex-col justify-center gap-2.5 rounded-[22px] px-4 py-4 transition-transform hover:-translate-y-px active:translate-y-0"
+            >
+              <span className="truncate text-[19px] font-normal tracking-[-0.02em] text-ink">{theatre.name}</span>
+              {auditorium ? <GeometryPill status={auditorium.geometryStatus} className="self-start" /> : null}
+              <span className="sr-only">{theatre.area}{auditorium ? `, ${auditorium.name}` : ""}</span>
             </Link>
           );
         })}
@@ -83,8 +77,8 @@ export function DiscoveryDirectory({
         </Link>
       ) : null}
 
-      <Link href={featuredHref} className="metal-action mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-[14px] font-semibold tracking-[-0.01em]">
-        Discover Seat View <ArrowRight className="size-4" aria-hidden="true" />
+      <Link href={featuredHref} className="metal-action mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[18px] font-normal tracking-[-0.01em]">
+        Discover Seat View
       </Link>
       <p className="mt-3 text-center font-mono text-[8px] uppercase tracking-[0.15em] text-faint">Demo geometry · no booking or live availability</p>
     </div>
