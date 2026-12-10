@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "A cinema seat-view simulator for Hyderabad auditoriums. Know your view before you book.",
     start_url: "/",
     display: "standalone",
-    background_color: "#080909",
-    theme_color: "#080909",
+    background_color: "#030405",
+    theme_color: "#030405",
     orientation: "portrait-primary",
     categories: ["entertainment", "utilities"],
     icons: [

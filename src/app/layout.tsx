@@ -1,17 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Figtree } from "next/font/google";
 import { AppShell } from "@/components/layout/app-shell";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Figtree was the closest match to the reference crops (tested against
+// Outfit and Plus Jakarta Sans; see design/SPEC.md). Variable font, so all
+// weights ship; italic is needed for the "Cinema POV" wordmark.
+const figtree = Figtree({
+  variable: "--font-figtree",
   subsets: ["latin"],
-  display: "swap",
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  style: ["normal", "italic"],
   display: "swap",
 });
 
@@ -62,7 +60,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#050606",
+  themeColor: "#030405",
   colorScheme: "dark",
 };
 
@@ -72,9 +70,8 @@ export default function RootLayout({
   return (
     <html
       lang="en-IN"
-      data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${figtree.variable} h-full antialiased`}
     >
       <head>
         <meta name="darkreader-lock" />
