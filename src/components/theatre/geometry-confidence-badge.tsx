@@ -21,7 +21,7 @@ export function GeometryConfidenceBadge({
       tone={geometryStatusTone[status]}
       dot={!compact}
       title={meta.description}
-      className={cn("normal-case tracking-[0.1em]", className)}
+      className={className}
     >
       {compact ? meta.shortLabel : `${meta.label} geometry`}
     </Badge>
@@ -29,8 +29,8 @@ export function GeometryConfidenceBadge({
 }
 
 /**
- * Reference-style geometry pill: amber "Estimated Geometry", neutral
- * "Concept Geometry", bright "Verified Geometry". Used on discovery cards.
+ * The one status pill per theatre card: amber "Estimated Geometry", muted
+ * amber-grey "Concept Geometry". (No auditorium in the dataset is verified.)
  */
 export function GeometryPill({
   status,
@@ -40,10 +40,13 @@ export function GeometryPill({
   className?: string;
 }) {
   const meta = geometryStatusMeta[status];
-  const tone = status === "estimated" ? "amber" : status === "verified" ? "verified" : "neutral";
   return (
-    <span className={cn("geometry-pill", className)} data-tone={tone} title={meta.description}>
-      <LayoutGrid className="size-3 shrink-0" aria-hidden="true" />
+    <span
+      className={cn("geometry-pill", className)}
+      data-tone={status === "concept" ? "concept" : "estimated"}
+      title={meta.description}
+    >
+      <LayoutGrid className="size-3.5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
       {meta.label} Geometry
     </span>
   );
