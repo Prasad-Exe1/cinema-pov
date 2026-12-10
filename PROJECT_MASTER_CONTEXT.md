@@ -359,14 +359,17 @@ The POV aims for the reference's third phone: a projector beam through haze, a b
 | Feature | High | Medium | Low |
 |---|---|---|---|
 | Canvas DPR | 1–1.5 | 1–1.25 | 1 |
-| Projector beam (rear-wall housing + additive frustum ShaderMaterial; bright at the lens, fading to the screen, soft edges) | ±3 % flicker | ±3 % flicker | static |
+| Projector beam (ceiling-hung housing over the front third of the room + lens glow sprite + additive frustum ShaderMaterial; hot at the lens, fading to the screen, soft edges, edge-on faces faded) | ±3 % flicker | ±3 % flicker | static |
 | Dust motes (`THREE.Points`, drift + twinkle in the vertex shader) | 400 | 200 | off |
 | Audience silhouettes (instanced head sphere + capsule shoulders, `#07090a`) | all rows | all rows | the 3 rows ahead only |
-| Screen glow (additive rounded-rect halo behind the screen) + cool front-row spill from the existing screen point light | on | on | on |
-| Velvet seats (`#620c13` standard, `#6a0d15` premium, `#4f0a10` recliner) | MeshPhysicalMaterial sheen | standard material | standard material |
+| Screen glow (wide additive halo behind the screen + faint haze bloom 1.4 m in front) + cool front-row spill from the existing screen point light; bright projection palette | on | on | on |
+| Ceiling downlights (1 instanced mesh, 8 dim discs) | on | on | on |
+| Velvet seats (`#3d070c` standard, `#45080d` premium, `#33060a` recliner) | MeshPhysicalMaterial sheen | standard material | standard material |
 | Vignette (CSS radial gradient) | on | on | on |
 | Film grain (128px noise PNG generated once, `steps(8)`, opacity .05; hidden for reduced motion) | on | on | off |
 | Haze video (`HAZE_VIDEO_ENABLED` in `src/lib/media-config.ts`) | if the file exists | if the file exists | off |
+
+**Framing (matches reference phone 3).** `PREVIEW_CAMERA_FOV` (58°) now applies to the narrower viewport axis. Three's `fov` is vertical, so in portrait `ResponsiveLens` widens it until the horizontal field is 58°. Previously a 390×844 phone saw only ~28° across, and the screen filled the frame with no ceiling, projector or audience visible. Landscape and desktop framing are unchanged, and so are the camera pose and `geometry.ts`. Stadium rake means silhouettes sit below the screen's bottom edge, rather than overlapping it as in the (flat-floor) reference image; this follows the geometry.
 
 **Audience rules** (`src/lib/audience.ts`, unit-tested):
 - Deterministic: a seat is occupied when the FNV-1a hash of `auditoriumId:seatId` is below 0.35.
@@ -377,7 +380,7 @@ The POV aims for the reference's third phone: a projector beam through haze, a b
 **Grade:**
 - `toneMappingExposure` 0.98, fog `#030506` from 20 m to 62 m.
 - Ambient light 0.16 and hemisphere light 0.26.
-- The warm house light is dimmed to 16.
+- The warm house light is dimmed to 9.
 - The screen point light is lowered to about 22 % of the screen height and moved 3.2 m out, so it rims the front rows and the silhouettes.
 - No new lights were added.
 
@@ -398,6 +401,8 @@ The POV aims for the reference's third phone: a projector beam through haze, a b
 | Medium | 26 / 24 | ~607k | 744 / 674 |
 | Low | 25 / 21 | ~572k | 685 / 624 |
 | High, sheen off | 26 | ~607k | 729 |
+
+These numbers were measured before the final framing pass. That pass adds about 4 draw calls (ceiling mount, lens sprite, haze bloom plane, downlights), so the expected range is about 25–30. Re-run `npm run qa -- visual-qa/cinematic-tiers.mjs` to refresh them.
 
 **Reading these numbers:**
 - SwiftShader is a CPU rasteriser, so absolute frame times are meaningless for real GPUs. Only the relative differences are informative.
